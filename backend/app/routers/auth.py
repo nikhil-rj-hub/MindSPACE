@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -16,6 +17,15 @@ router = APIRouter(prefix="/v1/auth", tags=["Authentication"])
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+@dataclass(frozen=True)
+class AuthenticatedUser:
+    user: AuthUserResponse
+    access_token: str
+
+    def __repr__(self) -> str:
+        return f"AuthenticatedUser(user_id={self.user.id!r}, access_token='***')"
+
+
 def _extract_bearer_token(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ) -> str:
@@ -30,6 +40,14 @@ def _extract_bearer_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return credentials.credentials.strip()
+
+
+async def get_authenticated_user(
+    access_token: str = Depends(_extract_bearer_token),
+    auth_service: SupabaseAuthService = Depends(get_auth_service),
+) -> AuthenticatedUser:
+    user = await auth_service.get_current_user(access_token=access_token)
+    return AuthenticatedUser(user=user, access_token=access_token)
 
 
 @router.post(
