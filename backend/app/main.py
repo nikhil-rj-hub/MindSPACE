@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers.auth import router as auth_router
+from app.routers.journal import router as journal_router
 from app.routers.mood import router as mood_router
 from app.routers.profile import router as profile_router
 
@@ -30,6 +31,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(mood_router)
+app.include_router(journal_router)
 
 
 @app.get("/")
