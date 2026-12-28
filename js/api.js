@@ -328,88 +328,33 @@ class API {
   }
 
   // -------------------------------------------------------------------------
-  // Temporary legacy shims kept ONLY until Phase 6 migrates home.js to
-  // /v1/posts. Do not use in new code.
+  // Social Feed & Likes API methods (Phase 6)
   // -------------------------------------------------------------------------
-  static mockFeed = [
-    {
-      id: 1,
-      content: 'Welcome to Epione 💙 A safe space where you can share, heal, and grow together.',
-      postedAt: new Date().toISOString(),
-      userID: '1',
-      edited: false,
-      images: [],
-      user: { name: 'Epione Team', username: 'epione', profilePic: 'default.jpg' },
-      likes: 42,
-      comments: 8,
-    },
-    {
-      id: 2,
-      content: "🌿 Reminder: You don't have to be perfect to be worthy. Progress > perfection.",
-      postedAt: new Date(Date.now() - 3600000).toISOString(),
-      userID: '2',
-      edited: false,
-      images: [],
-      user: { name: 'Dr. Ananya', username: 'dr.ananya', profilePic: 'default.jpg' },
-      likes: 125,
-      comments: 23,
-    },
-    {
-      id: 3,
-      content: "💬 Question: What's one thing that helped you feel better this week?",
-      postedAt: new Date(Date.now() - 7200000).toISOString(),
-      userID: '3',
-      edited: false,
-      images: [],
-      user: { name: 'Peer Circle', username: 'peer.circle', profilePic: 'default.jpg' },
-      likes: 89,
-      comments: 34,
-    },
-    {
-      id: 4,
-      content: '🧠 Tip: Try the 4-7-8 breathing technique when feeling anxious.',
-      postedAt: new Date(Date.now() - 10800000).toISOString(),
-      userID: '4',
-      edited: false,
-      images: [],
-      user: { name: 'Wellness Coach', username: 'coach', profilePic: 'default.jpg' },
-      likes: 234,
-      comments: 45,
-    },
-  ];
-
-  static async getFeed() {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          success: true,
-          feed: this.mockFeed,
-        });
-      }, 500);
-    });
+  static createPost({ content }) {
+    return this.post('/v1/posts', { content });
   }
 
-  static async createPost(content) {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const post = {
-          id: this.mockFeed.length + 1,
-          content,
-          postedAt: new Date().toISOString(),
-          userID: Storage.getUser()?.id || '1',
-          edited: false,
-          images: [],
-          user: Storage.getUser(),
-          likes: 0,
-          comments: 0,
-        };
-        this.mockFeed.unshift(post);
-        resolve({
-          success: true,
-          post,
-          message: 'Post created successfully',
-        });
-      }, 300);
-    });
+  static listPosts({ limit = 20, offset = 0 } = {}) {
+    return this.get('/v1/posts', { query: { limit, offset } });
+  }
+
+  static getPost(postId) {
+    return this.get(`/v1/posts/${encodeURIComponent(postId)}`);
+  }
+
+  static updatePost(postId, { content }) {
+    return this.patch(`/v1/posts/${encodeURIComponent(postId)}`, { content });
+  }
+
+  static deletePost(postId) {
+    return this.delete(`/v1/posts/${encodeURIComponent(postId)}`);
+  }
+
+  static likePost(postId) {
+    return this.post(`/v1/posts/${encodeURIComponent(postId)}/like`);
+  }
+
+  static unlikePost(postId) {
+    return this.delete(`/v1/posts/${encodeURIComponent(postId)}/like`);
   }
 }
