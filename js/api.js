@@ -294,6 +294,40 @@ class API {
   }
 
   // -------------------------------------------------------------------------
+  // Journal API methods (Phase 5)
+  // -------------------------------------------------------------------------
+  static createJournalEntry({
+    content,
+    title = undefined,
+    mood = undefined,
+    tags = undefined,
+    entry_date = undefined,
+  }) {
+    const payload = { content };
+    if (title !== undefined) payload.title = title;
+    if (mood !== undefined) payload.mood = mood;
+    if (tags !== undefined) payload.tags = tags;
+    if (entry_date !== undefined) payload.entry_date = entry_date;
+    return this.post('/v1/journal', payload);
+  }
+
+  static listJournalEntries({ limit = 50, offset = 0 } = {}) {
+    return this.get('/v1/journal', { query: { limit, offset } });
+  }
+
+  static getJournalEntry(entryId) {
+    return this.get(`/v1/journal/${encodeURIComponent(entryId)}`);
+  }
+
+  static updateJournalEntry(entryId, changes) {
+    return this.patch(`/v1/journal/${encodeURIComponent(entryId)}`, changes);
+  }
+
+  static deleteJournalEntry(entryId) {
+    return this.delete(`/v1/journal/${encodeURIComponent(entryId)}`);
+  }
+
+  // -------------------------------------------------------------------------
   // Temporary legacy shims kept ONLY until Phase 6 migrates home.js to
   // /v1/posts. Do not use in new code.
   // -------------------------------------------------------------------------
