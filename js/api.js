@@ -267,6 +267,33 @@ class API {
   }
 
   // -------------------------------------------------------------------------
+  // Mood Tracking API methods (Phase 4)
+  // -------------------------------------------------------------------------
+  static createMood({ mood, intensity = undefined, notes = undefined, recorded_at = undefined }) {
+    const payload = { mood };
+    if (intensity !== undefined) payload.intensity = intensity;
+    if (notes !== undefined) payload.notes = notes;
+    if (recorded_at !== undefined) payload.recorded_at = recorded_at;
+    return this.post('/v1/moods', payload);
+  }
+
+  static listMoods({ limit = 50, offset = 0 } = {}) {
+    return this.get('/v1/moods', { query: { limit, offset } });
+  }
+
+  static getMood(moodId) {
+    return this.get(`/v1/moods/${encodeURIComponent(moodId)}`);
+  }
+
+  static updateMood(moodId, changes) {
+    return this.patch(`/v1/moods/${encodeURIComponent(moodId)}`, changes);
+  }
+
+  static deleteMood(moodId) {
+    return this.delete(`/v1/moods/${encodeURIComponent(moodId)}`);
+  }
+
+  // -------------------------------------------------------------------------
   // Temporary legacy shims kept ONLY until Phase 6 migrates home.js to
   // /v1/posts. Do not use in new code.
   // -------------------------------------------------------------------------

@@ -43,12 +43,15 @@ function Header() {
 
   const feedLink = createElement('a', 'header__link', 'Feed');
   feedLink.onclick = () => Router.navigate('/home');
+  const moodsLink = createElement('a', 'header__link', 'Moods');
+  moodsLink.onclick = () => Router.navigate('/moods');
   const eventsLink = createElement('a', 'header__link', 'Events');
   eventsLink.onclick = () => Router.navigate('/events');
   const resourcesLink = createElement('a', 'header__link', 'Resources');
   resourcesLink.onclick = () => Router.navigate('/resources');
 
   nav.appendChild(feedLink);
+  nav.appendChild(moodsLink);
   nav.appendChild(eventsLink);
   nav.appendChild(resourcesLink);
 
