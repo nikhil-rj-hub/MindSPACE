@@ -1,215 +1,261 @@
 // Profile Page
 function ProfilePage() {
-  const container = createElement('div', 'page-wrapper');
-
-  const user = Storage.getUser();
-
-  if (!user) {
+  if (!Storage.isLoggedIn()) {
     Router.navigate('/login');
     return Loader();
   }
 
-  // Header
+  const container = createElement('div', 'page-wrapper');
   container.appendChild(Header());
 
-  // Main Content
   const main = createElement('main', 'page-body');
   main.style.maxWidth = '1200px';
   main.style.margin = '0 auto';
   main.style.paddingTop = '2rem';
   main.style.paddingBottom = '4rem';
-  
-  // Profile Header Section
-  const profileHeader = createElement('div', 'profile-header');
-  profileHeader.style.display = 'grid';
-  profileHeader.style.gridTemplateColumns = '150px 1fr';
-  profileHeader.style.gap = '2rem';
-  profileHeader.style.alignItems = 'start';
-  profileHeader.style.marginBottom = '3rem';
-  profileHeader.style.paddingBottom = '2rem';
-  profileHeader.style.borderBottom = '1px solid var(--border)';
-
-  // Avatar
-  const avatarDiv = createElement('div');
-  const avatar = Avatar('../public/default.jpg', 'Profile Picture', 'avatar avatar-lg');
-  avatar.style.width = '150px';
-  avatar.style.height = '150px';
-  avatar.style.borderRadius = '12px';
-  avatarDiv.appendChild(avatar);
-
-  // Profile Info
-  const infoDiv = createElement('div');
-  infoDiv.style.display = 'flex';
-  infoDiv.style.flexDirection = 'column';
-  infoDiv.style.gap = '1rem';
-
-  const nameH = createElement('div', 'profile-name', user.name || 'User');
-  nameH.style.fontSize = '2rem';
-  nameH.style.fontWeight = '600';
-  nameH.style.color = 'var(--text-primary)';
-
-  const usernameP = createElement('div', 'profile-username', `@${user.username}`);
-  usernameP.style.fontSize = '1rem';
-  usernameP.style.color = 'var(--text-secondary)';
-
-  // Use the requested bio for demo user; otherwise fall back to stored bio
-  const bioText = (user.username === 'demo') ?
-    'Mental wellness project made by ambuja nikhil devansh' : (user.bio || 'No bio yet.');
-  const bioP = createElement('div', 'profile-bio', bioText);
-  bioP.style.fontSize = '1rem';
-  bioP.style.color = 'var(--text-primary)';
-  bioP.style.lineHeight = '1.6';
-  bioP.style.marginTop = '0.5rem';
-
-  // Tags — ensure demo user shows Community and Health
-  const tagsDiv = createElement('div');
-  tagsDiv.style.display = 'flex';
-  tagsDiv.style.gap = '0.5rem';
-  tagsDiv.style.flexWrap = 'wrap';
-  tagsDiv.style.marginTop = '1rem';
-  const userTags = (user.username === 'demo') ? ['Community', 'Health'] : (user.tags || []);
-  userTags.forEach(tag => {
-    tagsDiv.appendChild(Tag(tag));
-  });
-
-  // Stats Row
-  const statsDiv = createElement('div', 'profile-stats');
-  statsDiv.style.display = 'flex';
-  statsDiv.style.gap = '3rem';
-  statsDiv.style.marginTop = '1.5rem';
-  
-  const followers = createElement('div');
-  followers.style.textAlign = 'left';
-  followers.innerHTML = `<div class="font-bold text-2xl" style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary);">${user.followers || 0}</div><div style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 0.25rem;">Followers</div>`;
-  
-  const following = createElement('div');
-  following.style.textAlign = 'left';
-  following.innerHTML = `<div class="font-bold text-2xl" style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary);">${user.following || 0}</div><div style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 0.25rem;">Following</div>`;
-  
-  statsDiv.appendChild(followers);
-  statsDiv.appendChild(following);
-
-  infoDiv.appendChild(nameH);
-  infoDiv.appendChild(usernameP);
-  infoDiv.appendChild(bioP);
-  infoDiv.appendChild(tagsDiv);
-  infoDiv.appendChild(statsDiv);
-
-  profileHeader.appendChild(avatarDiv);
-  profileHeader.appendChild(infoDiv);
-
-  main.appendChild(profileHeader);
-
-  // Charts and Stats Section
-  const chartSection = createElement('div', 'profile-charts');
-  chartSection.style.display = 'grid';
-  chartSection.style.gridTemplateColumns = '1fr 260px';
-  chartSection.style.gap = '1.5rem';
-  chartSection.style.marginTop = '2rem';
-
-  // Activity Chart Card (main column under the profile text)
-  const chartCard = Card('', 'card');
-  chartCard.style.padding = '1.5rem';
-  chartCard.style.width = '100%';
-  const chartTitle = createElement('h3', 'text-lg font-semibold mb-4', 'Activity (Last 7 months)');
-  chartTitle.style.fontSize = '1.05rem';
-  chartTitle.style.fontWeight = '600';
-  chartTitle.style.marginBottom = '1rem';
-  chartTitle.style.color = 'var(--text-primary)';
-
-  const chartContainer = createElement('div');
-  chartContainer.style.position = 'relative';
-  chartContainer.style.height = '300px';
-  chartContainer.style.width = '100%';
-  const canvas = createElement('canvas', '', '', { 'id': 'activityChart' });
-  chartContainer.appendChild(canvas);
-  chartCard.appendChild(chartTitle);
-  chartCard.appendChild(chartContainer);
-
-  // Quick Stats Card (narrow column)
-  const statCard = Card('', 'card');
-  statCard.style.padding = '1.5rem';
-  statCard.style.width = '260px';
-  statCard.style.flex = 'none';
-  const statTitle = createElement('h3', 'text-lg font-semibold', 'Quick Stats');
-  statTitle.style.fontSize = '1.05rem';
-  statTitle.style.fontWeight = '600';
-  statTitle.style.marginBottom = '1rem';
-  statTitle.style.color = 'var(--text-primary)';
-
-  const statContent = createElement('div');
-  statContent.style.display = 'flex';
-  statContent.style.flexDirection = 'column';
-  statContent.style.gap = '1rem';
-  
-  const statsData = [
-    { label: 'Posts', value: '24' },
-    { label: 'Total Likes', value: '342' },
-    { label: 'Comments Received', value: '89' }
-  ];
-  
-  statsData.forEach(stat => {
-    const statRow = createElement('div');
-    statRow.style.display = 'flex';
-    statRow.style.justifyContent = 'space-between';
-    statRow.style.alignItems = 'center';
-    statRow.innerHTML = `
-      <span style="color: var(--text-secondary); font-size: 0.95rem;">${stat.label}</span>
-      <span style="font-size: 1.25rem; font-weight: 700; color: var(--primary);">${stat.value}</span>
-    `;
-    statContent.appendChild(statRow);
-  });
-
-  statCard.appendChild(statTitle);
-  statCard.appendChild(statContent);
-
-  chartSection.appendChild(chartCard);
-  chartSection.appendChild(statCard);
-
-  // Place the chart section inside the right/info column so the chart sits under the text
-  infoDiv.appendChild(chartSection);
+  main.style.display = 'block';
 
   container.appendChild(main);
 
-  // Initialize chart after DOM is ready
-  setTimeout(() => {
-    const ctx = document.getElementById('activityChart');
-    if (ctx && window.Chart) {
-      new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
-          datasets: [{
-            label: 'Posts',
-            data: [65, 59, 80, 81, 56, 55, 40],
-            borderColor: '#667eea',
-            backgroundColor: 'rgba(102, 126, 234, 0.1)',
-            tension: 0.3,
-            fill: true,
-            pointRadius: 4,
-            pointBackgroundColor: '#667eea'
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              display: true,
-              position: 'top'
-            }
-          },
-          scales: {
-            y: {
-              beginAtZero: true,
-              max: 100
-            }
-          }
-        }
-      });
-    }
-  }, 100);
+  let isLoading = false;
 
+  const isSafeAvatarUrl = (url) =>
+    typeof url === 'string' && /^https:\/\/[^\s]+$/.test(url.trim());
+
+  const formatMemberSince = (isoString) => {
+    if (typeof isoString !== 'string' || !isoString.trim()) return 'Unavailable';
+    const parsed = new Date(isoString);
+    if (Number.isNaN(parsed.getTime())) return 'Unavailable';
+    return parsed.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  };
+
+  const renderLoading = () => {
+    main.textContent = '';
+    const wrapper = createElement('div', 'loader-container flex-col gap-3');
+    wrapper.appendChild(Loader());
+    const label = createElement('p', 'text-secondary', 'Loading your profile...');
+    wrapper.appendChild(label);
+    main.appendChild(wrapper);
+  };
+
+  const renderError = (message) => {
+    main.textContent = '';
+    const card = Card('', 'card');
+    card.style.maxWidth = '520px';
+    card.style.margin = '2rem auto';
+    card.style.padding = '2rem';
+    card.style.textAlign = 'center';
+
+    const title = createElement('h2', '', 'Unable to Load Profile');
+    const desc = createElement(
+      'p',
+      'text-secondary mb-6',
+      message || 'We could not load your profile right now. Please try again.'
+    );
+    const retryBtn = PrimaryButton('Retry', () => loadProfile());
+    retryBtn.type = 'button';
+
+    card.appendChild(title);
+    card.appendChild(desc);
+    card.appendChild(retryBtn);
+    main.appendChild(card);
+  };
+
+  const renderProfile = (profile) => {
+    main.textContent = '';
+
+    // Profile Header Section
+    const profileHeader = createElement('div', 'profile-header');
+    profileHeader.style.display = 'grid';
+    profileHeader.style.gridTemplateColumns = '150px 1fr';
+    profileHeader.style.gap = '2rem';
+    profileHeader.style.alignItems = 'start';
+    profileHeader.style.marginBottom = '3rem';
+    profileHeader.style.paddingBottom = '2rem';
+    profileHeader.style.borderBottom = '1px solid var(--border)';
+
+    // Avatar (https-only URL with local fallback)
+    const avatarDiv = createElement('div');
+    const avatarSrc = isSafeAvatarUrl(profile.avatar_url)
+      ? profile.avatar_url.trim()
+      : '../public/default.jpg';
+    const avatar = Avatar(avatarSrc, 'Profile Picture', 'avatar avatar-lg');
+    avatar.style.width = '150px';
+    avatar.style.height = '150px';
+    avatar.style.borderRadius = '12px';
+    avatar.onerror = () => {
+      avatar.onerror = null;
+      avatar.setAttribute('src', '../public/default.jpg');
+    };
+    avatarDiv.appendChild(avatar);
+
+    // Profile Info
+    const infoDiv = createElement('div');
+    infoDiv.style.display = 'flex';
+    infoDiv.style.flexDirection = 'column';
+    infoDiv.style.gap = '0.75rem';
+
+    const nameH = createElement(
+      'div',
+      'profile-name',
+      profile.display_name || 'Member'
+    );
+    nameH.style.fontSize = '2rem';
+    nameH.style.fontWeight = '600';
+    nameH.style.color = 'var(--text-primary)';
+
+    const usernameP = createElement(
+      'div',
+      'profile-username',
+      `@${profile.username}`
+    );
+    usernameP.style.fontSize = '1rem';
+    usernameP.style.color = 'var(--text-secondary)';
+
+    const bioP = createElement(
+      'div',
+      'profile-bio',
+      profile.bio && profile.bio.trim() ? profile.bio : 'No bio yet.'
+    );
+    bioP.style.fontSize = '1rem';
+    bioP.style.color = 'var(--text-primary)';
+    bioP.style.lineHeight = '1.6';
+    bioP.style.marginTop = '0.5rem';
+
+    const tagsDiv = createElement('div', 'profile-tags');
+    tagsDiv.style.display = 'flex';
+    tagsDiv.style.gap = '0.5rem';
+    tagsDiv.style.flexWrap = 'wrap';
+    tagsDiv.style.marginTop = '0.75rem';
+
+    const tags = Array.isArray(profile.tags) ? profile.tags : [];
+    if (tags.length > 0) {
+      tags.forEach((tag) => {
+        tagsDiv.appendChild(Tag(tag));
+      });
+    } else {
+      const emptyTags = createElement('span', 'text-secondary text-sm', 'No interests added yet.');
+      tagsDiv.appendChild(emptyTags);
+    }
+
+    infoDiv.appendChild(nameH);
+    infoDiv.appendChild(usernameP);
+    infoDiv.appendChild(bioP);
+    infoDiv.appendChild(tagsDiv);
+
+    // Lower Cards Section (honest metadata + clearly marked unavailable analytics)
+    const detailsSection = createElement('div', 'profile-charts');
+    detailsSection.style.display = 'grid';
+    detailsSection.style.gridTemplateColumns = '1fr 280px';
+    detailsSection.style.gap = '1.5rem';
+    detailsSection.style.marginTop = '2rem';
+
+    const activityCard = Card('', 'card');
+    activityCard.style.padding = '1.5rem';
+    const activityTitle = createElement('h3', 'text-lg font-semibold mb-2', 'Activity Overview');
+    activityTitle.style.fontSize = '1.05rem';
+    activityTitle.style.color = 'var(--text-primary)';
+    const activityNote = createElement(
+      'p',
+      'text-secondary text-sm',
+      'Activity analytics and social stats are not yet available.'
+    );
+    activityCard.appendChild(activityTitle);
+    activityCard.appendChild(activityNote);
+
+    const summaryCard = Card('', 'card');
+    summaryCard.style.padding = '1.5rem';
+    const summaryTitle = createElement('h3', 'text-lg font-semibold mb-4', 'Profile Details');
+    summaryTitle.style.fontSize = '1.05rem';
+    summaryTitle.style.color = 'var(--text-primary)';
+
+    const summaryList = createElement('div', 'flex flex-col gap-3');
+    const summaryRows = [
+      { label: 'Member since', value: formatMemberSince(profile.created_at) },
+      { label: 'Interests', value: String(tags.length) },
+    ];
+
+    summaryRows.forEach((row) => {
+      const rowEl = createElement('div', 'flex justify-between items-center');
+      const labelEl = createElement('span', 'text-secondary text-sm', row.label);
+      const valueEl = createElement('span', 'font-semibold text-sm', row.value);
+      valueEl.style.color = 'var(--text-primary)';
+      rowEl.appendChild(labelEl);
+      rowEl.appendChild(valueEl);
+      summaryList.appendChild(rowEl);
+    });
+
+    const editNote = createElement(
+      'p',
+      'text-gray-400 text-xs mt-4',
+      'Profile editing is not yet available.'
+    );
+
+    summaryCard.appendChild(summaryTitle);
+    summaryCard.appendChild(summaryList);
+    summaryCard.appendChild(editNote);
+
+    detailsSection.appendChild(activityCard);
+    detailsSection.appendChild(summaryCard);
+
+    infoDiv.appendChild(detailsSection);
+
+    profileHeader.appendChild(avatarDiv);
+    profileHeader.appendChild(infoDiv);
+    main.appendChild(profileHeader);
+  };
+
+  const loadProfile = async () => {
+    if (isLoading) return;
+    isLoading = true;
+    renderLoading();
+
+    try {
+      const profile = await API.getMyProfile();
+      if (!profile || !profile.id || !profile.username) {
+        throw new APIError('Unexpected profile response from server.', { status: 502 });
+      }
+
+      if (typeof AppAuth !== 'undefined' && AppAuth) {
+        AppAuth.profileStatus = 'ready';
+        Storage.setUser(AppAuth.mapProfileToUser(profile));
+      } else {
+        Storage.setUser({
+          ...profile,
+          name: profile.display_name,
+          profilePic: profile.avatar_url || 'default.jpg',
+        });
+      }
+
+      renderProfile(profile);
+    } catch (err) {
+      if (err && err.status === 404) {
+        if (typeof AppAuth !== 'undefined' && AppAuth) {
+          AppAuth.profileStatus = 'missing';
+        }
+        API.showToast('Please complete your profile to continue.', 'info');
+        Router.navigate('/onboarding');
+        return;
+      }
+      if (err && err.status === 401) {
+        if (typeof AppAuth !== 'undefined' && AppAuth) {
+          AppAuth.resetState();
+        }
+        return;
+      }
+
+      const message =
+        err && typeof err.message === 'string' && err.message
+          ? err.message
+          : 'Unable to load your profile. Please try again.';
+      API.showToast(message, 'error');
+      renderError(message);
+    } finally {
+      isLoading = false;
+    }
+  };
+
+  loadProfile();
   return container;
 }
 
