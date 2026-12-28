@@ -54,6 +54,7 @@ function Header() {
 
   // Right: Journal link + Profile link + hamburger/menu button
   const right = createElement('div', 'header__right');
+  right.style.position = 'relative';
 
   const journalLink = createElement('a', 'header__journal-link', '');
   journalLink.onclick = () => Router.navigate('/journal');
@@ -64,12 +65,32 @@ function Header() {
   profileLink.onclick = () => Router.navigate('/profile');
 
   const hamburger = createElement('button', 'header__hamburger', '');
+  hamburger.type = 'button';
   hamburger.setAttribute('aria-label', 'Open menu');
   hamburger.appendChild(createElement('span', 'hamburger-icon', '☰'));
+
+  const dropdown = createElement('div', 'dropdown-menu hidden');
+  const logoutBtn = createElement('button', '', 'Sign Out');
+  logoutBtn.type = 'button';
+  logoutBtn.onclick = () => {
+    dropdown.classList.add('hidden');
+    if (typeof Storage !== 'undefined' && typeof Storage.logout === 'function') {
+      Storage.logout();
+    }
+    API.showToast('Signed out', 'info');
+    Router.navigate('/login');
+  };
+  dropdown.appendChild(logoutBtn);
+
+  hamburger.onclick = (e) => {
+    e.stopPropagation();
+    dropdown.classList.toggle('hidden');
+  };
 
   right.appendChild(journalLink);
   right.appendChild(profileLink);
   right.appendChild(hamburger);
+  right.appendChild(dropdown);
 
   // assemble
   inner.appendChild(logoLink);

@@ -236,38 +236,40 @@ class API {
   }
 
   // -------------------------------------------------------------------------
-  // Temporary legacy shims kept ONLY until Phases 2 & 6 migrate login.js and
-  // home.js to the real backend endpoints. Do not use in new code.
+  // Auth & Profile API methods (Phase 2)
   // -------------------------------------------------------------------------
-  static mockUsers = {
-    ambuja: {
-      id: '1',
-      name: 'Ambuja Sharma',
-      username: 'ambuja',
-      bio: 'Exploring mental wellness, design, and technology 🌿',
-      profilePic: 'default.jpg',
-      coverPic: 'default.jpg',
-      tags: ['Mindfulness', 'Self-Care', 'Growth'],
-      email: 'ambuja@example.com',
-      followers: 150,
-      following: 85,
-      isVerified: true,
-    },
-    demo: {
-      id: '2',
-      name: 'Demo User',
-      username: 'demo',
-      bio: 'Welcome to the project made by Ambuja, Nikhil, and Devansh',
-      profilePic: 'default.jpg',
-      coverPic: 'default.jpg',
-      tags: ['Community', 'Health'],
-      email: 'demo@example.com',
-      followers: 50,
-      following: 30,
-      isVerified: false,
-    },
-  };
+  static signup({ email, password, display_name }) {
+    return this.post(
+      '/v1/auth/signup',
+      { email, password, display_name },
+      { auth: false, skipAuthRedirect: true }
+    );
+  }
 
+  static login(email, password) {
+    return this.post(
+      '/v1/auth/login',
+      { email, password },
+      { auth: false, skipAuthRedirect: true }
+    );
+  }
+
+  static getMe(options = {}) {
+    return this.get('/v1/auth/me', options);
+  }
+
+  static getMyProfile(options = {}) {
+    return this.get('/v1/profile/me', options);
+  }
+
+  static createProfile({ username, display_name }) {
+    return this.post('/v1/profile', { username, display_name });
+  }
+
+  // -------------------------------------------------------------------------
+  // Temporary legacy shims kept ONLY until Phase 6 migrates home.js to
+  // /v1/posts. Do not use in new code.
+  // -------------------------------------------------------------------------
   static mockFeed = [
     {
       id: 1,
@@ -314,19 +316,6 @@ class API {
       comments: 45,
     },
   ];
-
-  static async login(username, password) {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const user = this.mockUsers[username] || this.mockUsers.demo;
-        resolve({
-          success: true,
-          user,
-          token: 'fake-token-' + Date.now(),
-        });
-      }, 500);
-    });
-  }
 
   static async getFeed() {
     return new Promise((resolve) => {
