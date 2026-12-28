@@ -6,6 +6,7 @@ from app.routers.journal import router as journal_router
 from app.routers.mood import router as mood_router
 from app.routers.post import router as post_router
 from app.routers.profile import router as profile_router
+from app.routers.session import router as session_router
 
 APP_NAME = "MindSpace"
 APP_VERSION = "1.0.0"
@@ -34,6 +35,7 @@ app.include_router(profile_router)
 app.include_router(mood_router)
 app.include_router(journal_router)
 app.include_router(post_router)
+app.include_router(session_router)
 
 
 @app.get("/")
