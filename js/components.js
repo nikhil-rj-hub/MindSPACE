@@ -1,14 +1,24 @@
-// Reusable Components
+// Reusable Components (XSS-safe by default)
 
-// Helper to create elements
-function createElement(tag, className = '', innerHTML = '', attributes = {}) {
+// Safe helper to create DOM elements.
+// User-controlled strings are ALWAYS rendered via textContent so HTML/JS cannot execute.
+function createElement(tag, className = '', text = '', attributes = {}) {
   const el = document.createElement(tag);
   if (className) el.className = className;
-  if (innerHTML) el.innerHTML = innerHTML;
-  Object.keys(attributes).forEach(key => {
+  if (text !== null && text !== undefined && text !== '') {
+    el.textContent = String(text);
+  }
+  Object.keys(attributes).forEach((key) => {
     el.setAttribute(key, attributes[key]);
   });
   return el;
+}
+
+// Explicit helper ONLY for trusted, static developer-authored markup (e.g. icons).
+// NEVER pass user-generated or backend-supplied strings to this function.
+function setTrustedStaticHTML(element, staticHtml) {
+  element.innerHTML = staticHtml;
+  return element;
 }
 
 // Header Component
@@ -17,12 +27,12 @@ function Header() {
 
   // inner wrapper to center header content
   const inner = createElement('div', 'header__inner');
-  
+
   // Left: Logo (image + brand text)
   const logoLink = createElement('a', 'header__logo', '');
   const logoImg = createElement('img', 'header__logo-img', '', {
-    'src': '../public/Logo.svg',
-    'alt': 'Epione'
+    src: '../public/Logo.svg',
+    alt: 'Epione',
   });
   const logoText = createElement('span', 'header__brand-text', 'EPIONE');
   logoLink.appendChild(logoImg);
@@ -42,18 +52,12 @@ function Header() {
   nav.appendChild(eventsLink);
   nav.appendChild(resourcesLink);
 
-  // Right: Journal link + Profile link + hamburger/menu button (matches screenshot)
+  // Right: Journal link + Profile link + hamburger/menu button
   const right = createElement('div', 'header__right');
-  
+
   const journalLink = createElement('a', 'header__journal-link', '');
   journalLink.onclick = () => Router.navigate('/journal');
-  const journalIcon = createElement('img', '', '', {
-    'src': '../public/LogoBlack.svg',
-    'alt': 'Journal',
-    'style': 'width: 20px; height: 20px;'
-  });
   const journalText = createElement('span', '', 'My Journal');
-  // journalLink.appendChild(journalIcon);
   journalLink.appendChild(journalText);
 
   const profileLink = createElement('a', 'header__profile-link', 'My Profile');
@@ -61,7 +65,7 @@ function Header() {
 
   const hamburger = createElement('button', 'header__hamburger', '');
   hamburger.setAttribute('aria-label', 'Open menu');
-  hamburger.innerHTML = '<span class="hamburger-icon">☰</span>';
+  hamburger.appendChild(createElement('span', 'hamburger-icon', '☰'));
 
   right.appendChild(journalLink);
   right.appendChild(profileLink);
@@ -73,14 +77,17 @@ function Header() {
   inner.appendChild(right);
 
   header.appendChild(inner);
-  
+
   return header;
 }
 
 // Toast Component
 let toastContainer = null;
+let toastListenerBound = false;
 
 function initToasts() {
+  if (typeof document === 'undefined' || !document.body) return;
+
   if (!toastContainer) {
     toastContainer = createElement('div', 'toast-container');
     toastContainer.style.position = 'fixed';
@@ -91,18 +98,23 @@ function initToasts() {
     document.body.appendChild(toastContainer);
   }
 
-  window.addEventListener('showToast', (e) => {
-    const { message, type = 'info' } = e.detail;
-    showToast(message, type);
-  });
+  if (!toastListenerBound && typeof window !== 'undefined') {
+    toastListenerBound = true;
+    window.addEventListener('showToast', (e) => {
+      const detail = (e && e.detail) || {};
+      const { message = '', type = 'info' } = detail;
+      showToast(message, type);
+    });
+  }
 }
 
 function showToast(message, type = 'info') {
   if (!toastContainer) initToasts();
-  
+  if (!toastContainer) return;
+
   const toast = createElement('div', `toast toast-${type}`, message);
   toastContainer.appendChild(toast);
-  
+
   setTimeout(() => {
     toast.style.animation = 'fadeOut 0.3s ease forwards';
     setTimeout(() => toast.remove(), 300);
@@ -131,29 +143,29 @@ function DangerButton(text, onClick = null) {
 // Form Input
 function FormInput(label, type = 'text', placeholder = '', id = '') {
   const group = createElement('div', 'form-group');
-  
+
   if (label) {
     const labelEl = createElement('label', 'form-label', label);
     if (id) labelEl.setAttribute('for', id);
     group.appendChild(labelEl);
   }
-  
+
   const input = createElement('input', 'form-input', '', {
-    'type': type,
-    'placeholder': placeholder
+    type,
+    placeholder,
   });
   if (id) input.id = id;
-  
+
   group.appendChild(input);
   return { container: group, input };
 }
 
-// Card Component
+// Card Component (text strings are rendered safely via textContent)
 function Card(content, className = 'card') {
   const card = createElement('div', className);
   if (typeof content === 'string') {
-    card.innerHTML = content;
-  } else {
+    card.textContent = content;
+  } else if (content) {
     card.appendChild(content);
   }
   return card;
@@ -170,8 +182,8 @@ function Loader() {
 // Avatar
 function Avatar(src, alt = '', className = 'avatar') {
   return createElement('img', className, '', {
-    'src': src,
-    'alt': alt
+    src,
+    alt,
   });
 }
 
