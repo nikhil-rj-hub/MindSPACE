@@ -11,7 +11,7 @@ function SignupPage() {
 
   const logoRow = createElement('div', '');
   logoRow.style.cssText = 'display:flex;align-items:center;gap:0.5rem;margin-bottom:1.5rem;';
-  logoRow.appendChild(createElement('span', 'header__brand-text', 'EPIONE'));
+  logoRow.appendChild(createElement('span', 'header__brand-text', 'MindSpace'));
 
   const heading = createElement('h1', '', 'Create Account');
   const subtitle = createElement('p', 'auth-subtitle', 'Join our wellness community today');

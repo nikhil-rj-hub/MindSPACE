@@ -18,6 +18,7 @@ function ProfilePage() {
   container.appendChild(main);
 
   let isLoading = false;
+  const isOnProfileRoute = () => Storage.isLoggedIn() && Router.current() === '/profile';
 
   const isSafeAvatarUrl = (url) =>
     typeof url === 'string' && /^https:\/\/[^\s]+$/.test(url.trim());
@@ -212,6 +213,7 @@ function ProfilePage() {
 
     try {
       const profile = await API.getMyProfile();
+      if (!isOnProfileRoute()) return;
       if (!profile || !profile.id || !profile.username) {
         throw new APIError('Unexpected profile response from server.', { status: 502 });
       }
@@ -229,18 +231,19 @@ function ProfilePage() {
 
       renderProfile(profile);
     } catch (err) {
+      if (err && err.status === 401) {
+        if (typeof AppAuth !== 'undefined' && AppAuth) {
+          AppAuth.resetState();
+        }
+        return;
+      }
+      if (!isOnProfileRoute()) return;
       if (err && err.status === 404) {
         if (typeof AppAuth !== 'undefined' && AppAuth) {
           AppAuth.profileStatus = 'missing';
         }
         API.showToast('Please complete your profile to continue.', 'info');
         Router.navigate('/onboarding');
-        return;
-      }
-      if (err && err.status === 401) {
-        if (typeof AppAuth !== 'undefined' && AppAuth) {
-          AppAuth.resetState();
-        }
         return;
       }
 

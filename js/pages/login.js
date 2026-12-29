@@ -12,7 +12,7 @@ function LoginPage() {
   // Logo
   const logoRow = createElement('div', '');
   logoRow.style.cssText = 'display:flex;align-items:center;gap:0.5rem;margin-bottom:1.5rem;';
-  const logoText = createElement('span', 'header__brand-text', 'EPIONE');
+  const logoText = createElement('span', 'header__brand-text', 'MindSpace');
   logoRow.appendChild(logoText);
 
   const heading = createElement('h1', '', 'Welcome Back!');

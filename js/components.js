@@ -28,13 +28,20 @@ function Header() {
   // inner wrapper to center header content
   const inner = createElement('div', 'header__inner');
 
-  // Left: Logo (image + brand text)
-  const logoLink = createElement('a', 'header__logo', '');
+  // Left: Logo (image + brand text, accessible link to #/home)
+  const logoLink = createElement('a', 'header__logo', '', {
+    href: '#/home',
+    'aria-label': 'MindSpace Home',
+  });
+  logoLink.onclick = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    Router.navigate('/home');
+  };
   const logoImg = createElement('img', 'header__logo-img', '', {
     src: '../public/Logo.svg',
-    alt: 'Epione',
+    alt: 'MindSpace',
   });
-  const logoText = createElement('span', 'header__brand-text', 'EPIONE');
+  const logoText = createElement('span', 'header__brand-text', 'MindSpace');
   logoLink.appendChild(logoImg);
   logoLink.appendChild(logoText);
 
@@ -77,6 +84,9 @@ function Header() {
   logoutBtn.type = 'button';
   logoutBtn.onclick = () => {
     dropdown.classList.add('hidden');
+    if (typeof AppAuth !== 'undefined' && AppAuth && typeof AppAuth.resetState === 'function') {
+      AppAuth.resetState();
+    }
     if (typeof Storage !== 'undefined' && typeof Storage.logout === 'function') {
       Storage.logout();
     }
