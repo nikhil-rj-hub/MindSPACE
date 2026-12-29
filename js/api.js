@@ -357,4 +357,36 @@ class API {
   static unlikePost(postId) {
     return this.delete(`/v1/posts/${encodeURIComponent(postId)}/like`);
   }
+
+  // -------------------------------------------------------------------------
+  // Sessions & Registrations API methods (Phase 7)
+  // -------------------------------------------------------------------------
+  static listSessions({
+    limit = 20,
+    offset = 0,
+    category = undefined,
+    upcoming_only = false,
+  } = {}) {
+    const query = { limit, offset, upcoming_only: Boolean(upcoming_only) };
+    if (typeof category === 'string' && category.trim()) {
+      query.category = category.trim();
+    }
+    return this.get('/v1/sessions', { query });
+  }
+
+  static getSession(sessionId) {
+    return this.get(`/v1/sessions/${encodeURIComponent(sessionId)}`);
+  }
+
+  static listMyRegistrations({ limit = 50, offset = 0 } = {}) {
+    return this.get('/v1/sessions/registrations/me', { query: { limit, offset } });
+  }
+
+  static registerForSession(sessionId) {
+    return this.post(`/v1/sessions/${encodeURIComponent(sessionId)}/register`);
+  }
+
+  static unregisterFromSession(sessionId) {
+    return this.delete(`/v1/sessions/${encodeURIComponent(sessionId)}/register`);
+  }
 }
