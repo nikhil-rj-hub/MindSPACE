@@ -8,12 +8,7 @@ function ProfilePage() {
   const container = createElement('div', 'page-wrapper');
   container.appendChild(Header());
 
-  const main = createElement('main', 'page-body');
-  main.style.maxWidth = '1200px';
-  main.style.margin = '0 auto';
-  main.style.paddingTop = '2rem';
-  main.style.paddingBottom = '4rem';
-  main.style.display = 'block';
+  const main = createElement('div', 'page-body profile-page-body');
 
   container.appendChild(main);
 
@@ -41,11 +36,7 @@ function ProfilePage() {
 
   const renderError = (message) => {
     main.textContent = '';
-    const card = Card('', 'card');
-    card.style.maxWidth = '520px';
-    card.style.margin = '2rem auto';
-    card.style.padding = '2rem';
-    card.style.textAlign = 'center';
+    const card = Card('', 'card profile-error-card');
 
     const title = createElement('h2', '', 'Unable to Load Profile');
     const desc = createElement(
@@ -65,78 +56,61 @@ function ProfilePage() {
   const renderProfile = (profile) => {
     main.textContent = '';
 
-    // Profile Header Section
-    const profileHeader = createElement('div', 'profile-header');
-    profileHeader.style.display = 'grid';
-    profileHeader.style.gridTemplateColumns = '150px 1fr';
-    profileHeader.style.gap = '2rem';
-    profileHeader.style.alignItems = 'start';
-    profileHeader.style.marginBottom = '3rem';
-    profileHeader.style.paddingBottom = '2rem';
-    profileHeader.style.borderBottom = '1px solid var(--border)';
+    const titleRow = createElement('div', 'page-title');
+    titleRow.appendChild(createElement('span', '', 'My Profile'));
+    main.appendChild(titleRow);
+    main.appendChild(
+      createElement(
+        'p',
+        'page-subtitle',
+        'Your personal MindSpace identity and account details.'
+      )
+    );
+
+    // Profile Header Card
+    const profileHeader = createElement('section', 'profile-header-card', '', {
+      'aria-label': 'Profile header',
+    });
 
     // Avatar (https-only URL with local fallback)
-    const avatarDiv = createElement('div');
+    const avatarDiv = createElement('div', 'profile-avatar-wrap');
     const avatarSrc = isSafeAvatarUrl(profile.avatar_url)
       ? profile.avatar_url.trim()
       : '../public/default.jpg';
-    const avatar = Avatar(avatarSrc, 'Profile Picture', 'avatar avatar-lg');
-    avatar.style.width = '150px';
-    avatar.style.height = '150px';
-    avatar.style.borderRadius = '12px';
+    const avatar = Avatar(avatarSrc, 'Profile Picture', 'avatar avatar-lg profile-avatar-img');
     avatar.onerror = () => {
       avatar.onerror = null;
       avatar.setAttribute('src', '../public/default.jpg');
     };
     avatarDiv.appendChild(avatar);
 
-    // Profile Info
-    const infoDiv = createElement('div');
-    infoDiv.style.display = 'flex';
-    infoDiv.style.flexDirection = 'column';
-    infoDiv.style.gap = '0.75rem';
+    // Profile Identity
+    const infoDiv = createElement('div', 'profile-identity');
 
     const nameH = createElement(
       'div',
       'profile-name',
       profile.display_name || 'Member'
     );
-    nameH.style.fontSize = '2rem';
-    nameH.style.fontWeight = '600';
-    nameH.style.color = 'var(--text-primary)';
-
     const usernameP = createElement(
       'div',
       'profile-username',
       `@${profile.username}`
     );
-    usernameP.style.fontSize = '1rem';
-    usernameP.style.color = 'var(--text-secondary)';
-
     const bioP = createElement(
       'div',
       'profile-bio',
       profile.bio && profile.bio.trim() ? profile.bio : 'No bio yet.'
     );
-    bioP.style.fontSize = '1rem';
-    bioP.style.color = 'var(--text-primary)';
-    bioP.style.lineHeight = '1.6';
-    bioP.style.marginTop = '0.5rem';
 
     const tagsDiv = createElement('div', 'profile-tags');
-    tagsDiv.style.display = 'flex';
-    tagsDiv.style.gap = '0.5rem';
-    tagsDiv.style.flexWrap = 'wrap';
-    tagsDiv.style.marginTop = '0.75rem';
-
     const tags = Array.isArray(profile.tags) ? profile.tags : [];
     if (tags.length > 0) {
       tags.forEach((tag) => {
         tagsDiv.appendChild(Tag(tag));
       });
     } else {
-      const emptyTags = createElement('span', 'text-secondary text-sm', 'No interests added yet.');
-      tagsDiv.appendChild(emptyTags);
+      tagsDiv.appendChild(createElement('span', 'text-secondary text-sm', 'No interests added yet.'));
     }
 
     infoDiv.appendChild(nameH);
@@ -144,66 +118,69 @@ function ProfilePage() {
     infoDiv.appendChild(bioP);
     infoDiv.appendChild(tagsDiv);
 
-    // Lower Cards Section (honest metadata + clearly marked unavailable analytics)
-    const detailsSection = createElement('div', 'profile-charts');
-    detailsSection.style.display = 'grid';
-    detailsSection.style.gridTemplateColumns = '1fr 280px';
-    detailsSection.style.gap = '1.5rem';
-    detailsSection.style.marginTop = '2rem';
+    profileHeader.appendChild(avatarDiv);
+    profileHeader.appendChild(infoDiv);
+    main.appendChild(profileHeader);
 
-    const activityCard = Card('', 'card');
-    activityCard.style.padding = '1.5rem';
-    const activityTitle = createElement('h3', 'text-lg font-semibold mb-2', 'Activity Overview');
-    activityTitle.style.fontSize = '1.05rem';
-    activityTitle.style.color = 'var(--text-primary)';
-    const activityNote = createElement(
-      'p',
-      'text-secondary text-sm',
-      'Activity analytics and social stats are not yet available.'
-    );
-    activityCard.appendChild(activityTitle);
-    activityCard.appendChild(activityNote);
+    // Lower 2-column grid: Personal Information + Honest Activity Status
+    const detailsSection = createElement('div', 'profile-details-grid');
 
     const summaryCard = Card('', 'card');
-    summaryCard.style.padding = '1.5rem';
-    const summaryTitle = createElement('h3', 'text-lg font-semibold mb-4', 'Profile Details');
-    summaryTitle.style.fontSize = '1.05rem';
-    summaryTitle.style.color = 'var(--text-primary)';
+    summaryCard.appendChild(createElement('h3', 'section-heading', 'Profile Details'));
 
-    const summaryList = createElement('div', 'flex flex-col gap-3');
+    const summaryList = createElement('div', 'profile-detail-list');
     const summaryRows = [
+      { label: 'Display name', value: profile.display_name || 'Member' },
+      { label: 'Username', value: `@${profile.username}` },
       { label: 'Member since', value: formatMemberSince(profile.created_at) },
       { label: 'Interests', value: String(tags.length) },
     ];
 
     summaryRows.forEach((row) => {
-      const rowEl = createElement('div', 'flex justify-between items-center');
-      const labelEl = createElement('span', 'text-secondary text-sm', row.label);
-      const valueEl = createElement('span', 'font-semibold text-sm', row.value);
-      valueEl.style.color = 'var(--text-primary)';
-      rowEl.appendChild(labelEl);
-      rowEl.appendChild(valueEl);
+      const rowEl = createElement('div', 'profile-detail-row');
+      rowEl.appendChild(createElement('span', 'profile-detail-label', row.label));
+      rowEl.appendChild(createElement('span', 'profile-detail-value', row.value));
       summaryList.appendChild(rowEl);
     });
 
     const editNote = createElement(
-      'p',
-      'text-gray-400 text-xs mt-4',
+      'div',
+      'profile-notice-box',
       'Profile editing is not yet available.'
     );
 
-    summaryCard.appendChild(summaryTitle);
     summaryCard.appendChild(summaryList);
     summaryCard.appendChild(editNote);
 
-    detailsSection.appendChild(activityCard);
+    const activityCard = Card('', 'card');
+    activityCard.appendChild(createElement('h3', 'section-heading', 'Activity Overview'));
+    activityCard.appendChild(
+      createElement(
+        'p',
+        'text-secondary text-sm mb-4',
+        'Activity analytics and social stats are not yet available.'
+      )
+    );
+
+    const shortcuts = createElement('div', 'flex flex-wrap gap-2');
+    const moodsBtn = SecondaryButton('Mood Tracker', () => Router.navigate('/moods'));
+    moodsBtn.type = 'button';
+    moodsBtn.className = 'btn btn-secondary btn-small';
+    const journalBtn = SecondaryButton('My Journal', () => Router.navigate('/journal'));
+    journalBtn.type = 'button';
+    journalBtn.className = 'btn btn-secondary btn-small';
+    const sessionsBtn = SecondaryButton('Wellbeing Sessions', () => Router.navigate('/events'));
+    sessionsBtn.type = 'button';
+    sessionsBtn.className = 'btn btn-secondary btn-small';
+
+    shortcuts.appendChild(moodsBtn);
+    shortcuts.appendChild(journalBtn);
+    shortcuts.appendChild(sessionsBtn);
+    activityCard.appendChild(shortcuts);
+
     detailsSection.appendChild(summaryCard);
-
-    infoDiv.appendChild(detailsSection);
-
-    profileHeader.appendChild(avatarDiv);
-    profileHeader.appendChild(infoDiv);
-    main.appendChild(profileHeader);
+    detailsSection.appendChild(activityCard);
+    main.appendChild(detailsSection);
   };
 
   const loadProfile = async () => {
