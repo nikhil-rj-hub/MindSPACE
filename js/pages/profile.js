@@ -76,11 +76,11 @@ function ProfilePage() {
     const avatarDiv = createElement('div', 'profile-avatar-wrap');
     const avatarSrc = isSafeAvatarUrl(profile.avatar_url)
       ? profile.avatar_url.trim()
-      : '../public/default.jpg';
+      : 'public/default.jpg';
     const avatar = Avatar(avatarSrc, 'Profile Picture', 'avatar avatar-lg profile-avatar-img');
     avatar.onerror = () => {
       avatar.onerror = null;
-      avatar.setAttribute('src', '../public/default.jpg');
+      avatar.setAttribute('src', 'public/default.jpg');
     };
     avatarDiv.appendChild(avatar);
 

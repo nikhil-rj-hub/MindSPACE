@@ -1,7 +1,7 @@
 // Sessions / Events Page (#/events)
 
 const SESSIONS_PAGE_SIZE = 20;
-const DEFAULT_SESSION_IMAGE = '../public/SharingPeople.svg';
+const DEFAULT_SESSION_IMAGE = 'public/SharingPeople.svg';
 
 function _isSafeSessionImageUrl(url) {
   if (typeof url !== 'string') return false;
@@ -93,7 +93,7 @@ function EventsPage() {
   pageHero.appendChild(titleRow);
 
   const heroIllustration = createElement('img', 'page-hero__illustration', '', {
-    src: '../public/threePeople.svg',
+    src: 'public/threePeople.svg',
     alt: 'Wellbeing sessions illustration',
   });
   pageHero.appendChild(heroIllustration);

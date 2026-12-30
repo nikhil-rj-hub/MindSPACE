@@ -236,7 +236,7 @@ test('EventsPage loads real sessions, renders registered_by_me and XSS safely, w
   assert.equal(cards.length, 2);
   assert.ok(cards[0].textContent.includes('Breathwork Circle'));
   assert.ok(cards[0].textContent.includes('Registered'));
-  assert.equal(cards[0].findOne((el) => el.tagName === 'IMG').getAttribute('src'), '../public/SharingPeople.svg');
+  assert.equal(cards[0].findOne((el) => el.tagName === 'IMG').getAttribute('src'), 'public/SharingPeople.svg');
   assert.ok(!cards[1].textContent.includes('Registered'));
   assert.equal(cards[1].findOne((el) => el.className === 'event-card__title').textContent, SAMPLE_SESSION_2.title);
 

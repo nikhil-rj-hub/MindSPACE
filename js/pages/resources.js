@@ -95,7 +95,7 @@ function ResourcesPage() {
   pageHero.appendChild(titleRow);
 
   const heroIllustration = createElement('img', 'page-hero__illustration', '', {
-    src: '../public/singlePersonFlipped.svg',
+    src: 'public/singlePersonFlipped.svg',
     alt: 'Wellbeing resources illustration',
   });
   pageHero.appendChild(heroIllustration);

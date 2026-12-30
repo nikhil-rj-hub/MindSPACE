@@ -1,5 +1,4 @@
-fastapi
-uvicorn[standard]
-httpx
-python-dotenv
-pytest
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+httpx==0.29.0
+python-dotenv==1.2.4

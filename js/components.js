@@ -112,7 +112,7 @@ function Header() {
     Router.navigate('/home');
   };
   const logoImg = createElement('img', 'header__logo-img', '', {
-    src: '../public/Logo.svg',
+    src: 'public/Logo.svg',
     alt: 'MindSpace',
   });
   const logoText = createElement('span', 'header__brand-text', 'MindSpace');

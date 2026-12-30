@@ -97,6 +97,25 @@ def get_cors_allowed_origins() -> List[str]:
     return list(parse_cors_allowed_origins(os.getenv("CORS_ALLOWED_ORIGINS", "")))
 
 
+def parse_enable_api_docs(raw: Optional[str]) -> bool:
+    """Parse ENABLE_API_DOCS flag (defaults to True for local development)."""
+    if raw is None or not raw.strip():
+        return True
+    normalized = raw.strip().lower()
+    if normalized in ("true", "1", "yes", "on"):
+        return True
+    if normalized in ("false", "0", "no", "off"):
+        return False
+    raise ConfigurationError(
+        f"Invalid boolean value for ENABLE_API_DOCS: {raw!r}. Use 'true' or 'false'."
+    )
+
+
+def get_enable_api_docs() -> bool:
+    """Return whether interactive OpenAPI/Swagger/ReDoc routes should be enabled."""
+    return parse_enable_api_docs(os.getenv("ENABLE_API_DOCS", ""))
+
+
 def _parse_ai_timeout(raw: str) -> float:
     if not raw:
         return DEFAULT_AI_TIMEOUT_SECONDS

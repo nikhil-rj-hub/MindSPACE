@@ -242,7 +242,7 @@ test('ProfilePage rejects unsafe avatar_url and renders XSS payloads safely via 
   assert.equal(appEl.findOne((el) => el.className === 'profile-bio').textContent, xss);
   assert.equal(
     appEl.findOne((el) => el.tagName === 'IMG' && el.className.includes('avatar-lg')).getAttribute('src'),
-    '../public/default.jpg'
+    'public/default.jpg'
   );
 });
 
