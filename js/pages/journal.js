@@ -20,6 +20,27 @@ const JOURNAL_MAX_CONTENT_LENGTH = 20000;
 const JOURNAL_MAX_TAGS_COUNT = 20;
 const JOURNAL_MAX_TAG_LENGTH = 30;
 const JOURNAL_LIST_LIMIT = 50;
+const DEFAULT_AI_DISCLAIMER =
+  'MindSpace provides general wellbeing reflections, not medical advice, clinical diagnosis, or treatment.';
+
+function _formatReflectionFallbackReason(reason) {
+  switch (reason) {
+    case 'consent_not_given':
+      return 'Generated locally without external AI (consent not enabled).';
+    case 'not_configured':
+      return 'Generated locally (external AI is not currently configured).';
+    case 'provider_rate_limited':
+      return 'External AI rate limit reached; showing a local reflection instead.';
+    case 'provider_timeout':
+      return 'External AI timed out; showing a local reflection instead.';
+    case 'provider_unavailable':
+      return 'External AI is temporarily unavailable; showing a local reflection instead.';
+    case 'invalid_provider_response':
+      return 'External AI returned an unexpected response; showing a local reflection instead.';
+    default:
+      return 'Generated locally using deterministic reflection.';
+  }
+}
 
 function _todayLocalIsoDate() {
   const now = new Date();
@@ -340,12 +361,19 @@ function JournalPage() {
 
       // Actions
       const actionsEl = createElement('div', 'journal-actions');
+      const reflectBtn = createElement('button', '', '✨ Reflect', {
+        type: 'button',
+        'data-action': 'reflect',
+      });
+      reflectBtn.onclick = () => openReflectionModal(entry);
+
       const editBtn = createElement('button', '', '✏️ Edit', { type: 'button' });
       editBtn.onclick = () => openJournalModal(entry);
 
       const deleteBtn = createElement('button', '', '🗑️ Delete', { type: 'button' });
       deleteBtn.onclick = () => handleDelete(entry, deleteBtn);
 
+      actionsEl.appendChild(reflectBtn);
       actionsEl.appendChild(editBtn);
       actionsEl.appendChild(deleteBtn);
       card.appendChild(actionsEl);
@@ -380,6 +408,243 @@ function JournalPage() {
     retryBtn.type = 'button';
     errCard.appendChild(retryBtn);
     timeline.appendChild(errCard);
+  };
+
+  const openReflectionModal = (entry) => {
+    if (!entry || !entry.id) return;
+
+    const overlay = createElement('div', 'modal-overlay');
+    const modal = createElement('div', 'modal');
+    modal.style.maxWidth = '620px';
+
+    let isClosed = false;
+    let isGenerating = false;
+
+    const handleRouteChange = () => {
+      closeModal();
+    };
+
+    const closeModal = () => {
+      if (isClosed) return;
+      isClosed = true;
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('hashchange', handleRouteChange);
+      }
+      overlay.remove();
+    };
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('hashchange', handleRouteChange);
+    }
+
+    const header = createElement('div', 'modal-header');
+    header.appendChild(createElement('h2', 'modal-title', 'Journal Reflection'));
+    const closeBtn = createElement('button', 'modal-close', '×', {
+      type: 'button',
+      'aria-label': 'Close reflection modal',
+    });
+    closeBtn.onclick = () => closeModal();
+    header.appendChild(closeBtn);
+
+    const modalBody = createElement('div', 'modal-body');
+
+    // Entry context (read-only)
+    const contextBox = createElement('div', 'mb-4');
+    contextBox.appendChild(
+      createElement('div', 'font-semibold', entry.title ? entry.title : 'Untitled Entry')
+    );
+    contextBox.appendChild(
+      createElement('div', 'text-xs text-secondary', _formatJournalDate(entry.entry_date))
+    );
+    modalBody.appendChild(contextBox);
+
+    // Per-request consent checkbox (ALWAYS unchecked initially, never persisted)
+    const consentRow = createElement('div', 'flex items-start gap-2 mb-4');
+    const consentCheckbox = createElement('input', 'form-checkbox', '', {
+      type: 'checkbox',
+      id: 'journal-ai-consent',
+    });
+    consentCheckbox.checked = false;
+    const consentLabel = createElement(
+      'label',
+      'text-sm text-secondary',
+      'Allow the backend to send an excerpt of this journal entry to Gemini AI for reflection. Leave unchecked to generate a local reflection without external AI.',
+      { for: 'journal-ai-consent' }
+    );
+    consentLabel.style.cursor = 'pointer';
+    consentRow.appendChild(consentCheckbox);
+    consentRow.appendChild(consentLabel);
+    modalBody.appendChild(consentRow);
+
+    const errorEl = createElement('p', 'hidden', '');
+    errorEl.style.cssText = 'color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem;';
+    modalBody.appendChild(errorEl);
+
+    const setReflectionError = (msg) => {
+      if (!msg) {
+        errorEl.classList.add('hidden');
+        errorEl.textContent = '';
+        return;
+      }
+      errorEl.textContent = msg;
+      errorEl.classList.remove('hidden');
+    };
+
+    const actionsRow = createElement('div', 'flex justify-end gap-2 mb-4');
+    const footerCloseBtn = SecondaryButton('Close', () => closeModal());
+    footerCloseBtn.type = 'button';
+    const generateBtn = createElement('button', 'btn btn-primary', 'Generate Reflection', {
+      type: 'button',
+      'data-action': 'generate-reflection',
+    });
+    actionsRow.appendChild(footerCloseBtn);
+    actionsRow.appendChild(generateBtn);
+    modalBody.appendChild(actionsRow);
+
+    const resultPanel = createElement('div', 'reflection-result-panel');
+    modalBody.appendChild(resultPanel);
+
+    const renderSectionList = (parent, headingText, items) => {
+      if (!Array.isArray(items) || items.length === 0) return;
+      parent.appendChild(createElement('h4', 'text-sm font-semibold mt-3 mb-1', headingText));
+      const ul = createElement('ul', 'flex flex-col gap-1');
+      ul.style.paddingLeft = '1.25rem';
+      items.forEach((item) => {
+        if (typeof item === 'string' && item.trim()) {
+          ul.appendChild(createElement('li', 'text-sm', item));
+        }
+      });
+      if (ul.children.length > 0) {
+        parent.appendChild(ul);
+      }
+    };
+
+    const renderReflectionResult = (result) => {
+      resultPanel.textContent = '';
+      const isSafety = result.source === 'safety' || result.safety_triggered === true;
+      const card = Card('', 'card');
+      if (isSafety) {
+        card.style.border = '1px solid var(--danger)';
+      }
+
+      const badgeText = isSafety
+        ? 'Support & Safety Guidance'
+        : result.source === 'gemini'
+          ? 'Gemini AI Reflection'
+          : 'Local Reflection';
+      const sourceBadge = Badge(badgeText, isSafety ? 'secondary' : 'primary');
+      sourceBadge.style.marginBottom = '0.5rem';
+      card.appendChild(sourceBadge);
+
+      if (!isSafety && result.source === 'fallback') {
+        card.appendChild(
+          createElement(
+            'p',
+            'text-xs text-secondary mb-2',
+            _formatReflectionFallbackReason(result.fallback_reason)
+          )
+        );
+      }
+
+      card.appendChild(createElement('p', 'text-sm mb-2 reflection-summary', result.summary));
+
+      renderSectionList(card, 'Observations', result.observations);
+      renderSectionList(card, 'Reflection Prompts', result.reflection_prompts);
+      renderSectionList(card, 'Wellbeing Suggestions', result.wellbeing_suggestions);
+
+      const disclaimerText =
+        typeof result.disclaimer === 'string' && result.disclaimer.trim()
+          ? result.disclaimer.trim()
+          : DEFAULT_AI_DISCLAIMER;
+      card.appendChild(
+        createElement('p', 'text-xs text-secondary mt-4 reflection-disclaimer', disclaimerText)
+      );
+
+      resultPanel.appendChild(card);
+    };
+
+    generateBtn.onclick = async () => {
+      if (isGenerating || isClosed) return;
+      isGenerating = true;
+      setReflectionError('');
+      generateBtn.disabled = true;
+      consentCheckbox.disabled = true;
+      generateBtn.textContent = 'Generating...';
+
+      resultPanel.textContent = '';
+      const loadingWrap = createElement('div', 'loader-container flex-col gap-2');
+      loadingWrap.appendChild(Loader());
+      loadingWrap.appendChild(
+        createElement('p', 'text-secondary text-sm', 'Generating reflection...')
+      );
+      resultPanel.appendChild(loadingWrap);
+
+      try {
+        const result = await API.getJournalReflection({
+          entry_id: entry.id,
+          consent_external_ai: Boolean(consentCheckbox.checked),
+        });
+
+        if (isClosed || !Storage.isLoggedIn() || Router.current() !== '/journal') {
+          closeModal();
+          return;
+        }
+
+        if (
+          !result ||
+          typeof result !== 'object' ||
+          typeof result.summary !== 'string' ||
+          !result.summary.trim() ||
+          !['gemini', 'fallback', 'safety'].includes(result.source)
+        ) {
+          throw new APIError('Unexpected reflection response from server.', { status: 502 });
+        }
+
+        renderReflectionResult(result);
+      } catch (err) {
+        if (err && err.status === 401) {
+          closeModal();
+          return;
+        }
+        if (isClosed || !Storage.isLoggedIn() || Router.current() !== '/journal') {
+          closeModal();
+          return;
+        }
+        if (err && err.status === 404) {
+          entries = entries.filter((item) => item.id !== entry.id);
+          API.showToast('This journal entry no longer exists.', 'error');
+          closeModal();
+          renderMonthFilters();
+          renderTimeline();
+          return;
+        }
+
+        resultPanel.textContent = '';
+        const msg =
+          err && err.status === 429
+            ? (typeof err.message === 'string' && err.message) ||
+              'Too many reflection requests. Please wait a moment and try again.'
+            : (err && typeof err.message === 'string' && err.message) ||
+              'Unable to generate reflection right now.';
+        setReflectionError(msg);
+        API.showToast(msg, 'error');
+      } finally {
+        isGenerating = false;
+        if (!isClosed) {
+          generateBtn.disabled = false;
+          consentCheckbox.disabled = false;
+          generateBtn.textContent = 'Generate Reflection';
+        }
+      }
+    };
+
+    modal.appendChild(header);
+    modal.appendChild(modalBody);
+    overlay.appendChild(modal);
+    overlay.onclick = (e) => {
+      if (e.target === overlay) closeModal();
+    };
+    document.body.appendChild(overlay);
   };
 
   const openJournalModal = (entry = null) => {

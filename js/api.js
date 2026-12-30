@@ -389,4 +389,30 @@ class API {
   static unregisterFromSession(sessionId) {
     return this.delete(`/v1/sessions/${encodeURIComponent(sessionId)}/register`);
   }
+
+  // -------------------------------------------------------------------------
+  // Wellbeing AI API methods (Phase 10)
+  // -------------------------------------------------------------------------
+  static getAIStatus() {
+    return this.get('/v1/ai/status');
+  }
+
+  static getMoodInsights({
+    limit = 30,
+    include_notes = false,
+    allow_external_ai = false,
+  } = {}) {
+    return this.post('/v1/ai/mood-insights', {
+      limit,
+      include_notes: Boolean(include_notes),
+      allow_external_ai: Boolean(allow_external_ai),
+    });
+  }
+
+  static getJournalReflection({ entry_id, consent_external_ai = false }) {
+    return this.post('/v1/ai/journal-reflection', {
+      entry_id,
+      consent_external_ai: Boolean(consent_external_ai),
+    });
+  }
 }
