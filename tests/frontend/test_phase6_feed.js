@@ -146,13 +146,26 @@ function bootFeedApp({ fetchImpl, user = { id: 'u-1', username: 'maya.s', displa
     constructor(type, init) { this.type = type; this.detail = init && init.detail; }
   }
 
+  const wrappedFetch = async (url, init) => {
+    const urlStr = String(url || '');
+    if (
+      urlStr.includes('/v1/moods') ||
+      urlStr.includes('/v1/journal') ||
+      urlStr.includes('/v1/sessions')
+    ) {
+      return jsonResp(200, []);
+    }
+    if (fetchImpl) return fetchImpl(url, init);
+    throw new Error('unmocked fetch');
+  };
+
   const sandbox = {
     window: win,
     document,
     CustomEvent: FakeCustomEvent,
     URL,
     URLSearchParams,
-    fetch: fetchImpl || (async () => { throw new Error('unmocked fetch'); }),
+    fetch: wrappedFetch,
     setTimeout: (fn) => { fn(); return 0; },
     console,
   };
