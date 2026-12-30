@@ -158,13 +158,8 @@ function JournalPage() {
   const container = createElement('div', 'page-wrapper');
   container.appendChild(Header());
 
-  // Main Content (centered, stacked) — use a div instead of <main> to avoid global `main { display:flex }` conflict
-  const main = createElement('div', 'page-body');
-  main.style.display = 'block';
-  main.style.maxWidth = '700px';
-  main.style.margin = '0 auto';
-  main.style.padding = '2rem';
-  main.style.paddingTop = '3rem';
+  // Main Content (editorial reading column)
+  const main = createElement('div', 'page-body journal-page-body');
 
   // State
   let entries = [];
@@ -174,11 +169,10 @@ function JournalPage() {
 
   // Title row
   const titleRow = createElement('div', 'page-title');
-  const titleText = createElement('span', '', '📖 My Journal');
+  const titleText = createElement('span', '', 'My Journal');
   const actions = createElement('div', 'page-title-actions');
-  const newEntryBtn = PrimaryButton('✏️ New Entry', () => openJournalModal(null));
+  const newEntryBtn = PrimaryButton('New Entry', () => openJournalModal(null));
   newEntryBtn.type = 'button';
-  newEntryBtn.classList.add('btn-small');
   actions.appendChild(newEntryBtn);
   titleRow.appendChild(titleText);
   titleRow.appendChild(actions);
@@ -187,18 +181,13 @@ function JournalPage() {
   // Scope notice (honest about 50-entry page limit)
   const scopeNote = createElement(
     'p',
-    'text-xs text-secondary mb-3',
+    'page-subtitle',
     `Private to your account. Showing your latest loaded entries (up to ${JOURNAL_LIST_LIMIT}).`
   );
   main.appendChild(scopeNote);
 
   // Month filter row (derived strictly from loaded entries)
   const monthSelector = createElement('div', 'month-selector');
-  monthSelector.style.display = 'flex';
-  monthSelector.style.gap = '0.5rem';
-  monthSelector.style.marginTop = '0.25rem';
-  monthSelector.style.marginBottom = '1rem';
-  monthSelector.style.flexWrap = 'wrap';
   main.appendChild(monthSelector);
 
   // Timeline wrapper
@@ -225,17 +214,10 @@ function JournalPage() {
 
     monthLabels.forEach((month) => {
       const isActive = month === selectedMonth;
-      const pill = createElement('button', `month-pill ${isActive ? 'active' : ''}`, month, {
+      const pill = createElement('button', `month-pill ${isActive ? 'active' : ''}`.trim(), month, {
         type: 'button',
+        'aria-pressed': isActive ? 'true' : 'false',
       });
-      pill.style.padding = '0.32rem 0.9rem';
-      pill.style.borderRadius = '999px';
-      pill.style.minWidth = '70px';
-      pill.style.height = '34px';
-      pill.style.border = isActive ? 'none' : '1px solid var(--border)';
-      pill.style.background = isActive ? 'var(--primary)' : 'var(--bg-light)';
-      pill.style.color = isActive ? '#fff' : 'var(--text-primary)';
-      pill.style.cursor = 'pointer';
       pill.onclick = () => {
         selectedMonth = month;
         renderMonthFilters();
@@ -414,8 +396,7 @@ function JournalPage() {
     if (!entry || !entry.id) return;
 
     const overlay = createElement('div', 'modal-overlay');
-    const modal = createElement('div', 'modal');
-    modal.style.maxWidth = '620px';
+    const modal = createElement('div', 'modal journal-reflection-modal');
 
     let isClosed = false;
     let isGenerating = false;
@@ -449,17 +430,22 @@ function JournalPage() {
     const modalBody = createElement('div', 'modal-body');
 
     // Entry context (read-only)
-    const contextBox = createElement('div', 'mb-4');
+    const contextBox = createElement('div', 'journal-reflection-context');
     contextBox.appendChild(
-      createElement('div', 'font-semibold', entry.title ? entry.title : 'Untitled Entry')
+      createElement(
+        'div',
+        'journal-reflection-context__title',
+        entry.title ? entry.title : 'Untitled Entry'
+      )
     );
     contextBox.appendChild(
-      createElement('div', 'text-xs text-secondary', _formatJournalDate(entry.entry_date))
+      createElement('div', 'text-xs text-secondary mt-1', _formatJournalDate(entry.entry_date))
     );
     modalBody.appendChild(contextBox);
 
     // Per-request consent checkbox (ALWAYS unchecked initially, never persisted)
-    const consentRow = createElement('div', 'flex items-start gap-2 mb-4');
+    const consentBox = createElement('div', 'mood-consent-box');
+    const consentRow = createElement('div', 'mood-consent-row');
     const consentCheckbox = createElement('input', 'form-checkbox', '', {
       type: 'checkbox',
       id: 'journal-ai-consent',
@@ -474,10 +460,10 @@ function JournalPage() {
     consentLabel.style.cursor = 'pointer';
     consentRow.appendChild(consentCheckbox);
     consentRow.appendChild(consentLabel);
-    modalBody.appendChild(consentRow);
+    consentBox.appendChild(consentRow);
+    modalBody.appendChild(consentBox);
 
-    const errorEl = createElement('p', 'hidden', '');
-    errorEl.style.cssText = 'color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem;';
+    const errorEl = createElement('p', 'mood-form-error hidden', '', { role: 'alert' });
     modalBody.appendChild(errorEl);
 
     const setReflectionError = (msg) => {
@@ -522,10 +508,10 @@ function JournalPage() {
     const renderReflectionResult = (result) => {
       resultPanel.textContent = '';
       const isSafety = result.source === 'safety' || result.safety_triggered === true;
-      const card = Card('', 'card');
-      if (isSafety) {
-        card.style.border = '1px solid var(--danger)';
-      }
+      const card = Card(
+        '',
+        isSafety ? 'mood-insights-output mood-insights-output--safety' : 'mood-insights-output'
+      );
 
       const badgeText = isSafety
         ? 'Support & Safety Guidance'
@@ -650,8 +636,7 @@ function JournalPage() {
   const openJournalModal = (entry = null) => {
     const isEdit = Boolean(entry && entry.id);
     const overlay = createElement('div', 'modal-overlay');
-    const modal = createElement('div', 'modal');
-    modal.style.maxWidth = '620px';
+    const modal = createElement('div', 'modal journal-editor-modal');
 
     const handleRouteChange = () => {
       closeModal();
@@ -755,10 +740,10 @@ function JournalPage() {
       `What's on your mind? * (${initialContent.length}/${JOURNAL_MAX_CONTENT_LENGTH})`,
       { for: 'entry-content' }
     );
-    const textarea = createElement('textarea', 'form-textarea w-full', '', {
+    const textarea = createElement('textarea', 'form-textarea journal-editor-textarea w-full', '', {
       id: 'entry-content',
       placeholder: 'Write freely. This is your private space...',
-      rows: '7',
+      rows: '8',
     });
     textarea.value = initialContent;
     textarea.oninput = () => {
@@ -777,8 +762,7 @@ function JournalPage() {
     tagsGroup.input.value =
       isEdit && Array.isArray(entry.tags) && entry.tags.length > 0 ? entry.tags.join(', ') : '';
 
-    const formError = createElement('p', 'hidden', '');
-    formError.style.cssText = 'color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem;';
+    const formError = createElement('p', 'mood-form-error hidden', '', { role: 'alert' });
 
     const setModalError = (msg) => {
       if (!msg) {
@@ -976,11 +960,14 @@ function JournalPage() {
       }
     };
 
-    form.appendChild(dateGroup.container);
-    form.appendChild(moodGroup);
+    const metaRow = createElement('div', 'journal-editor-meta-row');
+    metaRow.appendChild(dateGroup.container);
+    metaRow.appendChild(tagsGroup.container);
+
     form.appendChild(titleField.container);
     form.appendChild(contentGroup);
-    form.appendChild(tagsGroup.container);
+    form.appendChild(metaRow);
+    form.appendChild(moodGroup);
     form.appendChild(formError);
     form.appendChild(actionsRow);
     modalBody.appendChild(form);

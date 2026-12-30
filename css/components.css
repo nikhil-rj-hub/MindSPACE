@@ -631,6 +631,95 @@ header {
     overflow: hidden;
 }
 
+/* ---- JOURNAL SCREEN (PHASE C.4) ---- */
+.journal-page-body {
+    display: block;
+    max-width: 780px;
+}
+
+.month-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.journal-timeline {
+    max-width: 100%;
+}
+
+.journal-card {
+    padding: 1.5rem 1.75rem;
+}
+
+.journal-title {
+    font-size: 1.2rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    margin-top: 0.45rem;
+}
+
+.journal-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.7;
+}
+
+.journal-text.collapsed {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    max-height: none;
+    overflow: hidden;
+}
+
+.journal-actions {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.journal-editor-modal {
+    max-width: 680px;
+}
+
+.journal-editor-meta-row {
+    display: grid;
+    grid-template-columns: minmax(0, 210px) 1fr;
+    gap: 1rem;
+    align-items: start;
+}
+
+.journal-editor-textarea {
+    min-height: 210px;
+    font-size: 0.96rem;
+    line-height: 1.75;
+    padding: 0.85rem 1rem;
+}
+
+.journal-reflection-modal {
+    max-width: 640px;
+}
+
+.journal-reflection-context {
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 0.9rem 1.1rem;
+    margin-bottom: 1rem;
+}
+
+.journal-reflection-context__title {
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--color-primary-dark);
+    overflow-wrap: anywhere;
+}
+
 .page-title-actions {
     display: flex;
     align-items: center;
@@ -2197,6 +2286,18 @@ button:disabled {
 
     .mood-summary-grid {
         grid-template-columns: 1fr;
+    }
+
+    .journal-editor-meta-row {
+        grid-template-columns: 1fr;
+    }
+
+    .journal-card {
+        padding: 1.15rem 1.2rem;
+    }
+
+    .journal-entry {
+        padding-left: 30px;
     }
 
     .resources-grid {
