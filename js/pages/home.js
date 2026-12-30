@@ -533,21 +533,53 @@ function HomePage() {
   const titleText = createElement('span', '', 'Community Feed');
   const titleActions = createElement('div', 'page-title-actions');
 
-  const postBtn = createElement('button', 'btn btn-ghost', '', { type: 'button' });
-  postBtn.style.fontSize = '0.9rem';
-  postBtn.style.fontWeight = '500';
-  postBtn.style.color = 'var(--text-secondary)';
-  postBtn.appendChild(document.createTextNode('Post '));
-  const postIcon = createElement('span', '', '+');
-  postIcon.style.cssText =
-    'display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1.5px solid var(--border-strong);border-radius:50%;font-size:0.85rem;margin-left:0.35rem;vertical-align:middle;';
-  postBtn.appendChild(postIcon);
+  const postBtn = createElement('button', 'btn btn-primary', 'New Post', {
+    type: 'button',
+    'aria-label': 'Create a new community post',
+  });
   postBtn.onclick = () => openPostModal(null);
 
   titleActions.appendChild(postBtn);
   titleRow.appendChild(titleText);
   titleRow.appendChild(titleActions);
   feedSection.appendChild(titleRow);
+
+  feedSection.appendChild(
+    createElement(
+      'p',
+      'page-subtitle',
+      'Share gentle encouragement, small wins, or reflections with the MindSpace community.'
+    )
+  );
+
+  // Composer prompt bar (opens the full composer modal)
+  const composerPrompt = createElement('div', 'feed-composer-prompt', '', {
+    role: 'button',
+    tabindex: '0',
+    'aria-label': 'Write a supportive update for the community',
+  });
+  composerPrompt.appendChild(
+    createElement(
+      'p',
+      'feed-composer-prompt__text',
+      'Share a supportive thought, reflection, or small win...'
+    )
+  );
+  const composerCta = SecondaryButton('Write', (e) => {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    openPostModal(null);
+  });
+  composerCta.type = 'button';
+  composerCta.className = 'btn btn-secondary btn-small';
+  composerPrompt.appendChild(composerCta);
+  composerPrompt.onclick = () => openPostModal(null);
+  composerPrompt.onkeydown = (e) => {
+    if (e && (e.key === 'Enter' || e.key === ' ')) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      openPostModal(null);
+    }
+  };
+  feedSection.appendChild(composerPrompt);
 
   // 2-column feed grid
   const feedGrid = createElement('div', 'feed-grid');
@@ -647,6 +679,11 @@ function HomePage() {
 
   const handleDeletePost = async (post, deleteBtn) => {
     if (deletingIds.has(post.id)) return;
+    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      if (!window.confirm('Delete this post? This action cannot be undone.')) {
+        return;
+      }
+    }
     deletingIds.add(post.id);
     deleteBtn.disabled = true;
     deleteBtn.textContent = 'Deleting...';
@@ -712,12 +749,21 @@ function HomePage() {
       avatarEl.textContent = authorName[0].toUpperCase();
     }
 
+    const currentUserId = getCurrentUserId();
+    const isOwn = Boolean(currentUserId && author && author.id === currentUserId);
+    if (isOwn) {
+      card.setAttribute('data-own', 'true');
+    }
+
     const meta = createElement('div', 'post-meta');
     const metaTop = createElement('div', 'post-meta-top');
 
     metaTop.appendChild(createElement('span', 'post-author-name', authorName));
     if (authorUsername) {
       metaTop.appendChild(createElement('span', 'post-author-handle', `@${authorUsername}`));
+    }
+    if (isOwn) {
+      metaTop.appendChild(Badge('You', 'primary'));
     }
 
     const timeLabel =
@@ -746,14 +792,15 @@ function HomePage() {
         type: 'button',
         'data-action': 'like',
         'aria-pressed': isLiked ? 'true' : 'false',
+        'aria-label': isLiked
+          ? `Unlike post (${likeCount} ${likeCount === 1 ? 'like' : 'likes'})`
+          : `Like post (${likeCount} ${likeCount === 1 ? 'like' : 'likes'})`,
       }
     );
     likeBtn.onclick = () => handleToggleLike(post, likeBtn);
     actions.appendChild(likeBtn);
 
     // Ownership controls (presentation only; backend RLS enforces authorization)
-    const currentUserId = getCurrentUserId();
-    const isOwn = Boolean(currentUserId && author && author.id === currentUserId);
     if (isOwn) {
       const editBtn = createElement('button', 'post-action', 'Edit', {
         type: 'button',
@@ -761,11 +808,10 @@ function HomePage() {
       });
       editBtn.onclick = () => openPostModal(post);
 
-      const deleteBtn = createElement('button', 'post-action', 'Delete', {
+      const deleteBtn = createElement('button', 'post-action post-action--danger', 'Delete', {
         type: 'button',
         'data-action': 'delete',
       });
-      deleteBtn.style.color = 'var(--danger)';
       deleteBtn.onclick = () => handleDeletePost(post, deleteBtn);
 
       actions.appendChild(editBtn);
@@ -869,7 +915,7 @@ function HomePage() {
   const openPostModal = (post = null) => {
     const isEdit = Boolean(post && post.id);
     const overlay = createElement('div', 'modal-overlay');
-    const modal = createElement('div', 'modal');
+    const modal = createElement('div', 'modal feed-composer-modal');
 
     const handleRouteChange = () => {
       closeModal();
@@ -893,13 +939,12 @@ function HomePage() {
         : 'You';
 
     const modalHeader = createElement('div', 'modal-header');
-    modalHeader.appendChild(
-      createElement(
-        'span',
-        'modal-header-user',
-        isEdit ? `Edit Post (${handleText})` : handleText
-      )
+    const headerLeft = createElement('div', 'flex items-center gap-2');
+    headerLeft.appendChild(
+      createElement('h2', 'modal-title', isEdit ? 'Edit Post' : 'Share with Community')
     );
+    headerLeft.appendChild(createElement('span', 'modal-header-user', handleText));
+    modalHeader.appendChild(headerLeft);
     const closeBtn = createElement('button', 'modal-close', '×', {
       type: 'button',
       'aria-label': 'Close post modal',
@@ -918,19 +963,17 @@ function HomePage() {
       `Post (${initialContent.length}/${MAX_POST_CONTENT_LENGTH})`,
       { for: 'post-content-input' }
     );
-    const textarea = createElement('textarea', 'form-textarea w-full', '', {
+    const textarea = createElement('textarea', 'form-textarea feed-composer-textarea w-full', '', {
       id: 'post-content-input',
-      placeholder: 'Start a conversation...',
+      placeholder: 'Share something supportive, a reflection, or a small win...',
       rows: '6',
     });
-    textarea.style.minHeight = '160px';
     textarea.value = initialContent;
     textarea.oninput = () => {
       counterLabel.textContent = `Post (${textarea.value.length}/${MAX_POST_CONTENT_LENGTH})`;
     };
 
-    const errorEl = createElement('p', 'hidden', '');
-    errorEl.style.cssText = 'color:var(--danger);font-size:0.85rem;margin:0.5rem 0;';
+    const errorEl = createElement('p', 'mood-form-error hidden', '', { role: 'alert' });
 
     const setError = (msg) => {
       if (!msg) {
