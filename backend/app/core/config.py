@@ -2,13 +2,18 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional, Tuple
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(dotenv_path=BACKEND_DIR / ".env", override=False)
 
+DEFAULT_CORS_ALLOWED_ORIGINS: Tuple[str, ...] = (
+    "http://localhost:5500",
+    "http://127.0.0.1:5500",
+)
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_AI_TIMEOUT_SECONDS = 10.0
 MIN_AI_TIMEOUT_SECONDS = 1.0
@@ -27,6 +32,7 @@ class ConfigurationError(RuntimeError):
 class Settings:
     supabase_url: str
     supabase_publishable_key: str
+    cors_allowed_origins: Tuple[str, ...] = DEFAULT_CORS_ALLOWED_ORIGINS
     gemini_api_key: Optional[str] = None
     gemini_model: str = DEFAULT_GEMINI_MODEL
     ai_timeout_seconds: float = DEFAULT_AI_TIMEOUT_SECONDS
@@ -37,11 +43,58 @@ class Settings:
         return (
             f"Settings(supabase_url={self.supabase_url!r}, "
             f"supabase_publishable_key='***', "
+            f"cors_allowed_origins={self.cors_allowed_origins!r}, "
             f"gemini_api_key={gemini_mask}, "
             f"gemini_model={self.gemini_model!r}, "
             f"ai_timeout_seconds={self.ai_timeout_seconds!r}, "
             f"ai_rate_limit_per_minute={self.ai_rate_limit_per_minute!r})"
         )
+
+
+def parse_cors_allowed_origins(raw: Optional[str]) -> Tuple[str, ...]:
+    """Parse and validate a comma-separated CORS_ALLOWED_ORIGINS string.
+
+    Empty or unset values fall back to local development defaults.
+    Wildcard '*' and malformed origins are rejected.
+    """
+    if raw is None or not raw.strip():
+        return DEFAULT_CORS_ALLOWED_ORIGINS
+
+    origins: List[str] = []
+    seen = set()
+    for part in raw.split(","):
+        origin = part.strip().rstrip("/")
+        if not origin:
+            raise ConfigurationError(
+                "CORS_ALLOWED_ORIGINS contains an empty origin entry."
+            )
+        if origin == "*":
+            raise ConfigurationError(
+                "Wildcard '*' is not allowed in CORS_ALLOWED_ORIGINS with credentials enabled."
+            )
+        parsed = urlparse(origin)
+        if (
+            parsed.scheme not in ("http", "https")
+            or not parsed.netloc
+            or parsed.path not in ("", "/")
+            or parsed.params
+            or parsed.query
+            or parsed.fragment
+            or "@" in parsed.netloc
+        ):
+            raise ConfigurationError(
+                f"Invalid origin in CORS_ALLOWED_ORIGINS: {origin!r}"
+            )
+        if origin not in seen:
+            seen.add(origin)
+            origins.append(origin)
+
+    return tuple(origins)
+
+
+def get_cors_allowed_origins() -> List[str]:
+    """Return validated CORS origins from CORS_ALLOWED_ORIGINS without requiring Supabase vars."""
+    return list(parse_cors_allowed_origins(os.getenv("CORS_ALLOWED_ORIGINS", "")))
 
 
 def _parse_ai_timeout(raw: str) -> float:
@@ -108,9 +161,14 @@ def get_settings() -> Settings:
         os.getenv("AI_RATE_LIMIT_PER_MINUTE", "").strip()
     )
 
+    cors_allowed_origins = parse_cors_allowed_origins(
+        os.getenv("CORS_ALLOWED_ORIGINS", "")
+    )
+
     return Settings(
         supabase_url=supabase_url,
         supabase_publishable_key=supabase_publishable_key,
+        cors_allowed_origins=cors_allowed_origins,
         gemini_api_key=gemini_api_key,
         gemini_model=gemini_model,
         ai_timeout_seconds=ai_timeout_seconds,
