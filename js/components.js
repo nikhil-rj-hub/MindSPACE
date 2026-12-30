@@ -21,8 +21,81 @@ function setTrustedStaticHTML(element, staticHtml) {
   return element;
 }
 
+// Shared singleton outside-click / Escape handler for the header dropdown
+// so mounting Header() across route navigations never leaks document listeners.
+let _activeHeaderMenu = null;
+let _headerMenuListenersBound = false;
+
+function _closeActiveHeaderMenu() {
+  if (!_activeHeaderMenu) return;
+  const { dropdown, hamburger } = _activeHeaderMenu;
+  if (dropdown && dropdown.classList) dropdown.classList.add('hidden');
+  if (hamburger && typeof hamburger.setAttribute === 'function') {
+    hamburger.setAttribute('aria-expanded', 'false');
+  }
+  _activeHeaderMenu = null;
+}
+
+function _ensureHeaderMenuListeners() {
+  if (_headerMenuListenersBound || typeof document === 'undefined') return;
+  if (typeof document.addEventListener !== 'function') return;
+  _headerMenuListenersBound = true;
+
+  document.addEventListener('click', (e) => {
+    if (!_activeHeaderMenu) return;
+    const target = e && e.target;
+    const { container } = _activeHeaderMenu;
+    if (container && typeof container.contains === 'function' && target && container.contains(target)) {
+      return;
+    }
+    _closeActiveHeaderMenu();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!_activeHeaderMenu) return;
+    if (e && e.key === 'Escape') {
+      const { hamburger } = _activeHeaderMenu;
+      _closeActiveHeaderMenu();
+      if (hamburger && typeof hamburger.focus === 'function') {
+        hamburger.focus();
+      }
+    }
+  });
+}
+
+function _getHeaderCurrentRoute() {
+  if (typeof Router !== 'undefined' && Router) {
+    if (typeof Router.current === 'function' && Router.current()) {
+      return Router.current();
+    }
+    if (typeof Router.normalizeHash === 'function') {
+      return Router.normalizeHash();
+    }
+  }
+  return '/home';
+}
+
+function _createNavLink(label, route, className, isActive) {
+  const link = createElement('a', isActive ? `${className} active` : className, label, {
+    href: `#${route}`,
+  });
+  if (isActive) {
+    link.setAttribute('aria-current', 'page');
+  }
+  link.onclick = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    _closeActiveHeaderMenu();
+    Router.navigate(route);
+  };
+  return link;
+}
+
 // Header Component
 function Header() {
+  _closeActiveHeaderMenu();
+  _ensureHeaderMenuListeners();
+
+  const currentRoute = _getHeaderCurrentRoute();
   const header = createElement('header', 'header');
 
   // inner wrapper to center header content
@@ -35,6 +108,7 @@ function Header() {
   });
   logoLink.onclick = (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    _closeActiveHeaderMenu();
     Router.navigate('/home');
   };
   const logoImg = createElement('img', 'header__logo-img', '', {
@@ -45,17 +119,35 @@ function Header() {
   logoLink.appendChild(logoImg);
   logoLink.appendChild(logoText);
 
-  // Center: Navigation (kept minimal and centered like the screenshot)
-  const nav = createElement('div', 'header__nav');
+  // Center: Primary navigation
+  const nav = createElement('nav', 'header__nav', '', {
+    'aria-label': 'Primary navigation',
+  });
 
-  const feedLink = createElement('a', 'header__link', 'Feed');
-  feedLink.onclick = () => Router.navigate('/home');
-  const moodsLink = createElement('a', 'header__link', 'Moods');
-  moodsLink.onclick = () => Router.navigate('/moods');
-  const eventsLink = createElement('a', 'header__link', 'Events');
-  eventsLink.onclick = () => Router.navigate('/events');
-  const resourcesLink = createElement('a', 'header__link', 'Resources');
-  resourcesLink.onclick = () => Router.navigate('/resources');
+  const feedLink = _createNavLink(
+    'Feed',
+    '/home',
+    'header__link',
+    currentRoute === '/home' || currentRoute === '/'
+  );
+  const moodsLink = _createNavLink(
+    'Moods',
+    '/moods',
+    'header__link',
+    currentRoute === '/moods'
+  );
+  const eventsLink = _createNavLink(
+    'Events',
+    '/events',
+    'header__link',
+    currentRoute === '/events' || currentRoute.startsWith('/events/')
+  );
+  const resourcesLink = _createNavLink(
+    'Resources',
+    '/resources',
+    'header__link',
+    currentRoute === '/resources'
+  );
 
   nav.appendChild(feedLink);
   nav.appendChild(moodsLink);
@@ -66,23 +158,46 @@ function Header() {
   const right = createElement('div', 'header__right');
   right.style.position = 'relative';
 
-  const journalLink = createElement('a', 'header__journal-link', '');
-  journalLink.onclick = () => Router.navigate('/journal');
+  const isJournalActive = currentRoute === '/journal';
+  const journalLink = createElement(
+    'a',
+    isJournalActive ? 'header__journal-link active' : 'header__journal-link',
+    '',
+    { href: '#/journal' }
+  );
+  if (isJournalActive) journalLink.setAttribute('aria-current', 'page');
+  journalLink.onclick = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    _closeActiveHeaderMenu();
+    Router.navigate('/journal');
+  };
   const journalText = createElement('span', '', 'My Journal');
   journalLink.appendChild(journalText);
 
-  const profileLink = createElement('a', 'header__profile-link', 'My Profile');
-  profileLink.onclick = () => Router.navigate('/profile');
+  const profileLink = _createNavLink(
+    'My Profile',
+    '/profile',
+    'header__profile-link',
+    currentRoute === '/profile'
+  );
 
-  const hamburger = createElement('button', 'header__hamburger', '');
+  const hamburger = createElement('button', 'header__hamburger', '', {
+    'aria-label': 'Open menu',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+  });
   hamburger.type = 'button';
-  hamburger.setAttribute('aria-label', 'Open menu');
   hamburger.appendChild(createElement('span', 'hamburger-icon', '☰'));
 
-  const dropdown = createElement('div', 'dropdown-menu hidden');
-  const logoutBtn = createElement('button', '', 'Sign Out');
+  const dropdown = createElement('div', 'dropdown-menu hidden', '', {
+    role: 'menu',
+  });
+  const logoutBtn = createElement('button', '', 'Sign Out', {
+    role: 'menuitem',
+  });
   logoutBtn.type = 'button';
   logoutBtn.onclick = () => {
+    _closeActiveHeaderMenu();
     dropdown.classList.add('hidden');
     if (typeof AppAuth !== 'undefined' && AppAuth && typeof AppAuth.resetState === 'function') {
       AppAuth.resetState();
@@ -96,8 +211,15 @@ function Header() {
   dropdown.appendChild(logoutBtn);
 
   hamburger.onclick = (e) => {
-    e.stopPropagation();
-    dropdown.classList.toggle('hidden');
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    const willOpen = dropdown.classList.contains('hidden');
+    if (willOpen) {
+      dropdown.classList.remove('hidden');
+      hamburger.setAttribute('aria-expanded', 'true');
+      _activeHeaderMenu = { container: right, dropdown, hamburger };
+    } else {
+      _closeActiveHeaderMenu();
+    }
   };
 
   right.appendChild(journalLink);
