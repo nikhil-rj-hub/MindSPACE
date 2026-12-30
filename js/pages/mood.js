@@ -14,6 +14,29 @@ const MOOD_OPTIONS = [
 const MOOD_META = Object.fromEntries(MOOD_OPTIONS.map((m) => [m.value, m]));
 const MAX_MOOD_NOTES_LENGTH = 2000;
 const MOOD_LIST_LIMIT = 50;
+const MOOD_INSIGHTS_LIMIT_OPTIONS = [10, 20, 30, 50];
+const DEFAULT_MOOD_INSIGHTS_LIMIT = 30;
+const DEFAULT_MOOD_AI_DISCLAIMER =
+  'MindSpace provides general wellbeing reflections, not medical advice, clinical diagnosis, or treatment.';
+
+function _formatMoodInsightsFallbackReason(reason) {
+  switch (reason) {
+    case 'consent_not_given':
+      return 'Generated locally without external AI (external AI consent not enabled).';
+    case 'not_configured':
+      return 'Generated locally (external AI is not currently configured).';
+    case 'provider_rate_limited':
+      return 'External AI rate limit reached; showing a local reflection instead.';
+    case 'provider_timeout':
+      return 'External AI timed out; showing a local reflection instead.';
+    case 'provider_unavailable':
+      return 'External AI is temporarily unavailable; showing a local reflection instead.';
+    case 'invalid_provider_response':
+      return 'External AI returned an unexpected response; showing a local reflection instead.';
+    default:
+      return 'Generated locally using deterministic reflection.';
+  }
+}
 
 function _formatMoodTimestamp(isoString) {
   if (typeof isoString !== 'string' || !isoString.trim()) return 'Unknown time';
@@ -269,6 +292,10 @@ function MoodPage() {
   const summarySection = createElement('div', 'mb-6');
   body.appendChild(summarySection);
 
+  // --- Wellbeing Insights Card (Phase 11.2) ---
+  const insightsSection = createElement('div', 'mb-6');
+  body.appendChild(insightsSection);
+
   // --- History Container ---
   const historyHeading = createElement('h3', 'mb-4', 'Mood History');
   const historyContainer = createElement('div', 'mood-history flex flex-col gap-3');
@@ -276,6 +303,239 @@ function MoodPage() {
   body.appendChild(historyContainer);
 
   container.appendChild(body);
+
+  // --- Wellbeing Insights Controls & Lifecycle ---
+  let isGeneratingInsights = false;
+  let insightsRequestSeq = 0;
+
+  const isOnMoodsRoute = () => Storage.isLoggedIn() && Router.current() === '/moods';
+
+  const buildInsightsCard = () => {
+    insightsSection.textContent = '';
+    const card = Card('', 'card');
+    card.appendChild(createElement('h3', 'mb-2', 'Wellbeing Insights'));
+    card.appendChild(
+      createElement(
+        'p',
+        'text-xs text-secondary mb-4',
+        'Generate a reflection from your recent mood check-ins. Local reflections work without external AI.'
+      )
+    );
+
+    // Recent check-ins limit selector
+    const limitGroup = createElement('div', 'form-group mb-3');
+    limitGroup.appendChild(
+      createElement('label', 'form-label', 'Recent check-ins to include', {
+        for: 'mood-insights-limit',
+      })
+    );
+    const limitSelect = createElement('select', 'form-input', '', {
+      id: 'mood-insights-limit',
+    });
+    limitSelect.style.width = 'auto';
+    limitSelect.style.minWidth = '180px';
+    MOOD_INSIGHTS_LIMIT_OPTIONS.forEach((optVal) => {
+      const opt = createElement('option', '', `Latest ${optVal} check-ins`, {
+        value: String(optVal),
+      });
+      limitSelect.appendChild(opt);
+    });
+    limitSelect.value = String(DEFAULT_MOOD_INSIGHTS_LIMIT);
+    limitGroup.appendChild(limitSelect);
+    card.appendChild(limitGroup);
+
+    // Independent include_notes checkbox (unchecked by default, never persisted)
+    const notesConsentRow = createElement('div', 'flex items-start gap-2 mb-2');
+    const includeNotesCheckbox = createElement('input', 'form-checkbox', '', {
+      type: 'checkbox',
+      id: 'mood-insights-include-notes',
+    });
+    includeNotesCheckbox.checked = false;
+    const includeNotesLabel = createElement(
+      'label',
+      'text-sm text-secondary',
+      'Include my mood notes in this reflection (excluded unless checked).',
+      { for: 'mood-insights-include-notes' }
+    );
+    includeNotesLabel.style.cursor = 'pointer';
+    notesConsentRow.appendChild(includeNotesCheckbox);
+    notesConsentRow.appendChild(includeNotesLabel);
+    card.appendChild(notesConsentRow);
+
+    // Independent allow_external_ai checkbox (unchecked by default, never persisted)
+    const externalConsentRow = createElement('div', 'flex items-start gap-2 mb-4');
+    const allowExternalCheckbox = createElement('input', 'form-checkbox', '', {
+      type: 'checkbox',
+      id: 'mood-insights-allow-external',
+    });
+    allowExternalCheckbox.checked = false;
+    const allowExternalLabel = createElement(
+      'label',
+      'text-sm text-secondary',
+      'Allow the backend to send my recent mood summary (and mood notes only if checked above) to Gemini AI. Leave unchecked for a local reflection without external AI.',
+      { for: 'mood-insights-allow-external' }
+    );
+    allowExternalLabel.style.cursor = 'pointer';
+    externalConsentRow.appendChild(allowExternalCheckbox);
+    externalConsentRow.appendChild(allowExternalLabel);
+    card.appendChild(externalConsentRow);
+
+    const insightsError = createElement('p', 'hidden', '');
+    insightsError.style.cssText = 'color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem;';
+    card.appendChild(insightsError);
+
+    const setInsightsError = (msg) => {
+      if (!msg) {
+        insightsError.classList.add('hidden');
+        insightsError.textContent = '';
+        return;
+      }
+      insightsError.textContent = msg;
+      insightsError.classList.remove('hidden');
+    };
+
+    const generateBtn = createElement('button', 'btn btn-primary btn-small', 'Generate Insights', {
+      type: 'button',
+      'data-action': 'generate-mood-insights',
+    });
+    card.appendChild(generateBtn);
+
+    const resultPanel = createElement('div', 'mood-insights-result mt-4');
+    card.appendChild(resultPanel);
+
+    const renderList = (parent, heading, items) => {
+      if (!Array.isArray(items) || items.length === 0) return;
+      parent.appendChild(createElement('h4', 'text-sm font-semibold mt-3 mb-1', heading));
+      const ul = createElement('ul', 'flex flex-col gap-1');
+      ul.style.paddingLeft = '1.25rem';
+      items.forEach((item) => {
+        if (typeof item === 'string' && item.trim()) {
+          ul.appendChild(createElement('li', 'text-sm', item));
+        }
+      });
+      if (ul.children.length > 0) {
+        parent.appendChild(ul);
+      }
+    };
+
+    const renderInsightsResult = (result) => {
+      resultPanel.textContent = '';
+      const isSafety = result.source === 'safety' || result.safety_triggered === true;
+      const box = Card('', 'card');
+      if (isSafety) {
+        box.style.border = '1px solid var(--danger)';
+      }
+
+      const badgeText = isSafety
+        ? 'Support & Safety Guidance'
+        : result.source === 'gemini'
+          ? 'Gemini AI Reflection'
+          : 'Local Reflection';
+      const badge = Badge(badgeText, isSafety ? 'secondary' : 'primary');
+      badge.style.marginBottom = '0.5rem';
+      box.appendChild(badge);
+
+      if (!isSafety && result.source === 'fallback') {
+        box.appendChild(
+          createElement(
+            'p',
+            'text-xs text-secondary mb-2',
+            _formatMoodInsightsFallbackReason(result.fallback_reason)
+          )
+        );
+      }
+
+      box.appendChild(createElement('p', 'text-sm mb-2 mood-insights-summary', result.summary));
+
+      renderList(box, 'Observations', result.observations);
+      renderList(box, 'Reflection Prompts', result.reflection_prompts);
+      renderList(box, 'Wellbeing Suggestions', result.wellbeing_suggestions);
+
+      const disclaimerText =
+        typeof result.disclaimer === 'string' && result.disclaimer.trim()
+          ? result.disclaimer.trim()
+          : DEFAULT_MOOD_AI_DISCLAIMER;
+      box.appendChild(
+        createElement('p', 'text-xs text-secondary mt-4 mood-insights-disclaimer', disclaimerText)
+      );
+
+      resultPanel.appendChild(box);
+    };
+
+    generateBtn.onclick = async () => {
+      if (isGeneratingInsights) return;
+      isGeneratingInsights = true;
+      const reqSeq = ++insightsRequestSeq;
+      setInsightsError('');
+
+      generateBtn.disabled = true;
+      limitSelect.disabled = true;
+      includeNotesCheckbox.disabled = true;
+      allowExternalCheckbox.disabled = true;
+      generateBtn.textContent = 'Generating...';
+
+      resultPanel.textContent = '';
+      const loadingWrap = createElement('div', 'loader-container flex-col gap-2');
+      loadingWrap.appendChild(Loader());
+      loadingWrap.appendChild(
+        createElement('p', 'text-secondary text-sm', 'Generating wellbeing insights...')
+      );
+      resultPanel.appendChild(loadingWrap);
+
+      const parsedLimit = Number.parseInt(limitSelect.value, 10);
+      const limit = MOOD_INSIGHTS_LIMIT_OPTIONS.includes(parsedLimit)
+        ? parsedLimit
+        : DEFAULT_MOOD_INSIGHTS_LIMIT;
+
+      try {
+        const result = await API.getMoodInsights({
+          limit,
+          include_notes: Boolean(includeNotesCheckbox.checked),
+          allow_external_ai: Boolean(allowExternalCheckbox.checked),
+        });
+
+        if (!isOnMoodsRoute() || reqSeq !== insightsRequestSeq) return;
+
+        if (
+          !result ||
+          typeof result !== 'object' ||
+          typeof result.summary !== 'string' ||
+          !result.summary.trim() ||
+          !['gemini', 'fallback', 'safety'].includes(result.source)
+        ) {
+          throw new APIError('Unexpected insights response from server.', { status: 502 });
+        }
+
+        renderInsightsResult(result);
+      } catch (err) {
+        if (err && err.status === 401) return;
+        if (!isOnMoodsRoute() || reqSeq !== insightsRequestSeq) return;
+
+        resultPanel.textContent = '';
+        const msg =
+          err && err.status === 429
+            ? (typeof err.message === 'string' && err.message) ||
+              'Too many insight requests. Please wait a moment and try again.'
+            : (err && typeof err.message === 'string' && err.message) ||
+              'Unable to generate wellbeing insights right now.';
+        setInsightsError(msg);
+        API.showToast(msg, 'error');
+      } finally {
+        if (reqSeq === insightsRequestSeq) {
+          isGeneratingInsights = false;
+          generateBtn.disabled = false;
+          limitSelect.disabled = false;
+          includeNotesCheckbox.disabled = false;
+          allowExternalCheckbox.disabled = false;
+          generateBtn.textContent = 'Generate Insights';
+        }
+      }
+    };
+
+    insightsSection.appendChild(card);
+  };
+
+  buildInsightsCard();
 
   const renderSummary = () => {
     summarySection.textContent = '';
