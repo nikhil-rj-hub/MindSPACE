@@ -1,11 +1,19 @@
 // Login Page
 function LoginPage() {
-  const container = createElement('div', 'auth-page');
+  const container = createElement('div', 'auth-page auth-page--login');
 
   const decorTR = createElement('div', 'auth-decoration-tr');
   const decorBL = createElement('div', 'auth-decoration-bl');
   container.appendChild(decorTR);
   container.appendChild(decorBL);
+
+  let diamondBg = null;
+  if (typeof LoginDiamondBackground !== 'undefined') {
+    diamondBg = new LoginDiamondBackground(container);
+    container._cleanup = () => {
+      diamondBg.destroy();
+    };
+  }
 
   const card = createElement('div', 'auth-card');
 

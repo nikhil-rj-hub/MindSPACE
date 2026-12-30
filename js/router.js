@@ -5,6 +5,19 @@ class Router {
   static currentRoute = null;
   static appContainer = null;
   static _initialized = false;
+  static _activeCleanup = null;
+
+  static _runCleanup() {
+    if (typeof this._activeCleanup === 'function') {
+      const fn = this._activeCleanup;
+      this._activeCleanup = null;
+      try {
+        fn();
+      } catch (_) {
+        // Ignore cleanup errors during route teardown.
+      }
+    }
+  }
 
   static register(path, component) {
     this.routes[path] = component;
@@ -115,10 +128,14 @@ class Router {
 
   static render(component) {
     if (!this.appContainer) return;
+    this._runCleanup();
     this.appContainer.innerHTML = '';
     if (typeof component === 'function') {
       const element = component();
       if (element) {
+        if (typeof element._cleanup === 'function') {
+          this._activeCleanup = element._cleanup;
+        }
         this.appContainer.appendChild(element);
       }
     } else if (typeof component === 'string') {
