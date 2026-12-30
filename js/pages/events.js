@@ -89,26 +89,37 @@ function EventsPage() {
 
   const pageHero = createElement('div', 'page-hero');
   const titleRow = createElement('div', 'page-title');
-  titleRow.appendChild(createElement('span', '', 'Events'));
+  titleRow.appendChild(createElement('span', '', 'Wellbeing Sessions'));
   pageHero.appendChild(titleRow);
 
   const heroIllustration = createElement('img', 'page-hero__illustration', '', {
     src: '../public/threePeople.svg',
-    alt: 'Three people illustration',
+    alt: 'Wellbeing sessions illustration',
   });
   pageHero.appendChild(heroIllustration);
   listBody.appendChild(pageHero);
+  listBody.appendChild(
+    createElement(
+      'p',
+      'page-subtitle',
+      'Discover guided workshops, mindfulness circles, and restorative community sessions.'
+    )
+  );
 
   // Controls row: Browse / My Registrations tabs + Category & Upcoming filters
-  const controlsBar = createElement('div', 'flex flex-wrap items-center justify-between gap-4 mb-6');
+  const controlsBar = createElement('div', 'sessions-controls');
 
-  const tabsGroup = createElement('div', 'flex gap-2');
+  const tabsGroup = createElement('div', 'flex gap-2', '', { role: 'tablist' });
   const browseTabBtn = createElement('button', 'btn btn-primary btn-small', 'All Sessions', {
     type: 'button',
+    role: 'tab',
+    'aria-selected': 'true',
     'data-tab': 'browse',
   });
   const myRegsTabBtn = createElement('button', 'btn btn-secondary btn-small', 'My Registrations', {
     type: 'button',
+    role: 'tab',
+    'aria-selected': 'false',
     'data-tab': 'registrations',
   });
   tabsGroup.appendChild(browseTabBtn);
@@ -125,7 +136,7 @@ function EventsPage() {
 
   const upcomingLabel = createElement('label', 'flex items-center gap-2 text-sm', '');
   upcomingLabel.style.cursor = 'pointer';
-  const upcomingCheckbox = createElement('input', '', '', {
+  const upcomingCheckbox = createElement('input', 'form-checkbox', '', {
     type: 'checkbox',
     id: 'sessions-upcoming-only',
   });
@@ -147,7 +158,9 @@ function EventsPage() {
   const syncTabsUI = () => {
     const isBrowse = activeTab === 'browse';
     browseTabBtn.className = isBrowse ? 'btn btn-primary btn-small' : 'btn btn-secondary btn-small';
+    browseTabBtn.setAttribute('aria-selected', isBrowse ? 'true' : 'false');
     myRegsTabBtn.className = !isBrowse ? 'btn btn-primary btn-small' : 'btn btn-secondary btn-small';
+    myRegsTabBtn.setAttribute('aria-selected', !isBrowse ? 'true' : 'false');
     filtersGroup.style.display = isBrowse ? 'flex' : 'none';
   };
 
@@ -362,9 +375,21 @@ function EventsPage() {
 
     sessions.forEach((session) => {
       const dateParts = _formatSessionDateParts(session.starts_at);
-      const card = createElement('div', 'event-card');
+      const card = createElement('div', 'event-card', '', {
+        role: 'button',
+        tabindex: '0',
+      });
       card.setAttribute('data-session-id', session.id);
+      if (session.registered_by_me) {
+        card.setAttribute('data-registered', 'true');
+      }
       card.onclick = () => openSessionDetail(session.id);
+      card.onkeydown = (e) => {
+        if (e && (e.key === 'Enter' || e.key === ' ')) {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          openSessionDetail(session.id);
+        }
+      };
 
       const imageArea = createElement('div', 'event-card__image');
       const imgSrc = _isSafeSessionImageUrl(session.image_url)
@@ -388,21 +413,38 @@ function EventsPage() {
 
       const cardBody = createElement('div', 'event-card__body');
 
-      const dateRow = createElement('div', 'event-card__date');
-      dateRow.appendChild(createElement('span', 'event-card__month', dateParts.month));
-      dateRow.appendChild(createElement('span', 'event-card__day', dateParts.day));
+      const topMeta = createElement('div', 'event-card__top-meta');
+      topMeta.appendChild(
+        createElement(
+          'span',
+          'event-card__date-pill',
+          `${dateParts.month} ${dateParts.day} · ${dateParts.time}`
+        )
+      );
+      if (session.category) {
+        topMeta.appendChild(Badge(session.category, 'teal'));
+      }
 
       const titleEl = createElement('div', 'event-card__title', session.title);
 
-      const metaEl = createElement('div', 'text-xs text-secondary mt-2');
-      const metaParts = [session.category, session.organizer_name].filter(Boolean);
+      cardBody.appendChild(topMeta);
+      cardBody.appendChild(titleEl);
+
+      if (typeof session.description === 'string' && session.description.trim()) {
+        cardBody.appendChild(createElement('p', 'event-card__desc', session.description.trim()));
+      }
+
+      const metaEl = createElement('div', 'event-card__meta');
+      const metaParts = [];
+      if (session.organizer_name) metaParts.push(`Hosted by ${session.organizer_name}`);
+      if (typeof session.location === 'string' && session.location.trim()) {
+        metaParts.push(session.location.trim());
+      }
       if (typeof session.capacity === 'number') {
         metaParts.push(`Capacity: ${session.capacity}`);
       }
       metaEl.textContent = metaParts.join(' · ');
 
-      cardBody.appendChild(dateRow);
-      cardBody.appendChild(titleEl);
       cardBody.appendChild(metaEl);
 
       card.appendChild(imageArea);
@@ -430,7 +472,7 @@ function EventsPage() {
     const listWrap = createElement('div', 'flex flex-col gap-3');
     registrations.forEach((reg) => {
       const matched = sessions.find((s) => s.id === reg.session_id);
-      const card = Card('', 'card');
+      const card = Card('', 'card registration-card');
       const row = createElement('div', 'flex flex-wrap justify-between items-center gap-3');
 
       const info = createElement('div', '');
@@ -442,9 +484,14 @@ function EventsPage() {
         )
       );
       const regParts = _formatSessionDateParts(reg.registered_at);
-      info.appendChild(
-        createElement('div', 'text-xs text-secondary', `Registered on ${regParts.full}`)
-      );
+      const detailParts = [`Registered on ${regParts.full}`];
+      if (matched && matched.starts_at) {
+        detailParts.unshift(`Starts ${_formatSessionDateParts(matched.starts_at).full}`);
+      }
+      if (matched && typeof matched.location === 'string' && matched.location.trim()) {
+        detailParts.push(matched.location.trim());
+      }
+      info.appendChild(createElement('div', 'text-xs text-secondary mt-1', detailParts.join(' · ')));
 
       const actions = createElement('div', 'flex gap-2');
       const viewBtn = SecondaryButton('View Details', () => openSessionDetail(reg.session_id));
