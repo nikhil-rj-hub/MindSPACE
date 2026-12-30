@@ -266,8 +266,7 @@ function OnboardingPage() {
   );
   displayNameField.input.value = storedUser.display_name || storedUser.name || '';
 
-  const errorBanner = createElement('p', 'hidden', '');
-  errorBanner.style.cssText = 'color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem;';
+  const errorBanner = createElement('p', 'mood-form-error hidden', '', { role: 'alert' });
 
   const submitBtn = createElement('button', 'btn btn-primary w-full', 'Continue');
   submitBtn.type = 'submit';

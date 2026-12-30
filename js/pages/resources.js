@@ -110,7 +110,7 @@ function ResourcesPage() {
 
     const notice = createElement(
       'p',
-      'text-sm text-secondary mb-6',
+      'page-subtitle',
       'Curated wellbeing reference guides for everyday practice. Read any guide on-page below.'
     );
     viewRoot.appendChild(notice);
@@ -118,13 +118,14 @@ function ResourcesPage() {
     const grid = createElement('div', 'resources-grid');
 
     CURATED_WELLBEING_GUIDES.forEach((guide) => {
-      const card = createElement('div', 'resource-card');
+      const card = createElement('div', 'resource-card', '', {
+        role: 'button',
+        tabindex: '0',
+      });
       card.setAttribute('data-guide-id', guide.id);
 
       const categoryBadge = Badge(guide.category, 'primary');
-      categoryBadge.style.marginBottom = '0.75rem';
-
-      const title = createElement('div', 'resource-card__title', guide.title);
+      const title = createElement('h3', 'resource-card__title', guide.title);
       const desc = createElement('p', 'resource-card__desc', guide.summary);
 
       const readBtn = SecondaryButton('Read Guide', (e) => {
@@ -132,13 +133,19 @@ function ResourcesPage() {
         renderGuideDetail(guide);
       });
       readBtn.type = 'button';
-      readBtn.classList.add('btn-small', 'mt-4');
+      readBtn.classList.add('btn-small', 'mt-2');
 
       card.appendChild(categoryBadge);
       card.appendChild(title);
       card.appendChild(desc);
       card.appendChild(readBtn);
       card.onclick = () => renderGuideDetail(guide);
+      card.onkeydown = (e) => {
+        if (e && (e.key === 'Enter' || e.key === ' ')) {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          renderGuideDetail(guide);
+        }
+      };
 
       grid.appendChild(card);
     });
@@ -146,12 +153,12 @@ function ResourcesPage() {
     viewRoot.appendChild(grid);
 
     // Honest support note
-    const supportCard = Card('', 'card mt-6');
-    supportCard.appendChild(createElement('h3', 'mb-2', 'Need Immediate Support?'));
+    const supportCard = createElement('div', 'resource-support-card');
+    supportCard.appendChild(createElement('h3', 'section-heading', 'Need Immediate Support?'));
     supportCard.appendChild(
       createElement(
         'p',
-        'text-sm text-secondary',
+        'text-sm text-secondary mb-0',
         'These guides are curated reference material and are not a substitute for professional medical or mental health care. If you are in immediate distress, please reach out to local emergency services or a crisis helpline in your area.'
       )
     );
@@ -167,17 +174,16 @@ function ResourcesPage() {
     backBtn.onclick = () => renderLibrary();
     viewRoot.appendChild(backBtn);
 
-    const card = Card('', 'card');
+    const card = Card('', 'card resource-reader-card');
     const catBadge = Badge(guide.category, 'primary');
     catBadge.style.marginBottom = '0.75rem';
     card.appendChild(catBadge);
     card.appendChild(createElement('h2', 'mb-2', guide.title));
     card.appendChild(createElement('p', 'text-secondary mb-4', guide.summary));
 
-    const stepsList = createElement('ol', 'flex flex-col gap-2');
-    stepsList.style.paddingLeft = '1.25rem';
+    const stepsList = createElement('ol', 'resource-steps');
     guide.steps.forEach((stepText) => {
-      stepsList.appendChild(createElement('li', 'text-sm', stepText));
+      stepsList.appendChild(createElement('li', '', stepText));
     });
     card.appendChild(stepsList);
 

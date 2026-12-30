@@ -9,21 +9,31 @@ function GroupsPage() {
   const container = createElement('div', 'page-wrapper');
   container.appendChild(Header());
 
-  const body = createElement('div', 'page-body');
-  body.style.maxWidth = '720px';
+  const body = createElement('div', 'page-body groups-page-body');
 
   const titleRow = createElement('div', 'page-title');
   titleRow.appendChild(createElement('span', '', 'Groups & Communities'));
   body.appendChild(titleRow);
+  body.appendChild(
+    createElement(
+      'p',
+      'page-subtitle',
+      'Small, supportive peer circles tailored around shared wellbeing topics.'
+    )
+  );
 
-  const card = Card('', 'card text-center');
-  card.style.padding = '2.5rem 2rem';
+  const card = createElement('section', 'groups-coming-soon-card', '', {
+    'aria-label': 'Groups coming soon',
+  });
+  const pillWrap = createElement('div', 'mb-3');
+  pillWrap.appendChild(Badge('Coming Soon', 'purple'));
+  card.appendChild(pillWrap);
 
-  card.appendChild(createElement('h2', 'mb-3', 'Groups & Communities — Coming Soon'));
+  card.appendChild(createElement('h2', 'mb-2', 'Groups & Communities — Coming Soon'));
   card.appendChild(
     createElement(
       'p',
-      'text-secondary mb-6',
+      'groups-coming-soon-card__desc',
       'Dedicated peer groups are not yet available. In the meantime, you can connect through the Community Feed or join live Wellbeing Sessions.'
     )
   );

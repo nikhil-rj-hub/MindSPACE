@@ -47,9 +47,9 @@ function SignupPage() {
   termsCheck.appendChild(checkbox);
   termsCheck.appendChild(termsLabel);
 
-  const statusBanner = createElement('div', 'hidden');
-  statusBanner.style.cssText =
-    'font-size:0.875rem;padding:0.75rem 1rem;border-radius:var(--radius-sm);margin-bottom:1rem;';
+  const statusBanner = createElement('div', 'auth-status-banner hidden', '', {
+    role: 'status',
+  });
 
   const submitBtn = createElement('button', 'btn btn-primary w-full', 'Create Account');
   submitBtn.type = 'submit';
@@ -73,12 +73,10 @@ function SignupPage() {
 
   const showBanner = (message, isError = true) => {
     statusBanner.textContent = message;
-    statusBanner.style.background = isError ? '#fef2f2' : 'var(--primary-soft)';
-    statusBanner.style.color = isError ? 'var(--danger)' : 'var(--primary-dark)';
-    statusBanner.style.border = isError
-      ? '1px solid #fecaca'
-      : '1px solid #bfdbfe';
-    statusBanner.classList.remove('hidden');
+    statusBanner.className = isError
+      ? 'auth-status-banner auth-status-banner--error'
+      : 'auth-status-banner auth-status-banner--info';
+    statusBanner.setAttribute('role', isError ? 'alert' : 'status');
   };
 
   form.onsubmit = async (e) => {
