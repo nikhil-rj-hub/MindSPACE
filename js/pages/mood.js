@@ -117,12 +117,18 @@ function MoodPage() {
   const container = createElement('div', 'page-wrapper');
   container.appendChild(Header());
 
-  const body = createElement('div', 'page-body');
-  body.style.maxWidth = '920px';
+  const body = createElement('div', 'page-body mood-page-body');
 
   const titleRow = createElement('div', 'page-title');
   titleRow.appendChild(createElement('span', '', 'Mood Tracker'));
   body.appendChild(titleRow);
+  body.appendChild(
+    createElement(
+      'p',
+      'page-subtitle',
+      'Pause for a moment to log how you feel, notice patterns over time, and generate optional reflections.'
+    )
+  );
 
   // State
   let entries = [];
@@ -131,7 +137,7 @@ function MoodPage() {
   const deletingIds = new Set();
 
   // --- Create Mood Form Card ---
-  const createCard = Card('', 'card mb-6');
+  const createCard = Card('', 'card mood-checkin-card mb-6');
   const formHeading = createElement('h3', 'mb-4', 'How are you feeling right now?');
   const form = createElement('form', '');
   form.noValidate = true;
@@ -139,14 +145,17 @@ function MoodPage() {
   let selectedMood = '';
   const moodGroup = createElement('div', 'form-group');
   const moodLabel = createElement('label', 'form-label', 'Mood *');
-  const moodGrid = createElement('div', 'flex flex-wrap gap-2 mt-2');
+  const moodGrid = createElement('div', 'mood-selector-grid', '', {
+    role: 'group',
+    'aria-label': 'Select your mood',
+  });
   const moodButtons = [];
 
   const updateMoodSelection = (value) => {
     selectedMood = value;
     moodButtons.forEach(({ val, btn }) => {
       const active = val === selectedMood;
-      btn.className = active ? 'btn btn-primary btn-small' : 'btn btn-secondary btn-small';
+      btn.className = active ? 'mood-option mood-option--selected' : 'mood-option';
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
   };
@@ -154,7 +163,7 @@ function MoodPage() {
   MOOD_OPTIONS.forEach((opt) => {
     const btn = createElement(
       'button',
-      'btn btn-secondary btn-small',
+      'mood-option',
       `${opt.emoji} ${opt.label}`,
       { type: 'button', 'data-mood': opt.value, 'aria-pressed': 'false' }
     );
@@ -166,6 +175,7 @@ function MoodPage() {
   moodGroup.appendChild(moodLabel);
   moodGroup.appendChild(moodGrid);
 
+  const detailsRow = createElement('div', 'mood-form-row');
   const intensityField = FormInput(
     'Intensity (1–10, optional)',
     'number',
@@ -194,9 +204,10 @@ function MoodPage() {
   };
   notesGroup.appendChild(notesLabel);
   notesGroup.appendChild(notesInput);
+  detailsRow.appendChild(intensityField.container);
+  detailsRow.appendChild(notesGroup);
 
-  const formError = createElement('p', 'hidden', '');
-  formError.style.cssText = 'color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem;';
+  const formError = createElement('p', 'mood-form-error hidden', '', { role: 'alert' });
 
   const submitBtn = createElement('button', 'btn btn-primary', 'Log Mood', {
     type: 'submit',
@@ -280,8 +291,7 @@ function MoodPage() {
   };
 
   form.appendChild(moodGroup);
-  form.appendChild(intensityField.container);
-  form.appendChild(notesGroup);
+  form.appendChild(detailsRow);
   form.appendChild(formError);
   form.appendChild(submitBtn);
   createCard.appendChild(formHeading);
@@ -312,12 +322,12 @@ function MoodPage() {
 
   const buildInsightsCard = () => {
     insightsSection.textContent = '';
-    const card = Card('', 'card');
+    const card = Card('', 'card mood-insights-card');
     card.appendChild(createElement('h3', 'mb-2', 'Wellbeing Insights'));
     card.appendChild(
       createElement(
         'p',
-        'text-xs text-secondary mb-4',
+        'text-sm text-secondary mb-4',
         'Generate a reflection from your recent mood check-ins. Local reflections work without external AI.'
       )
     );
@@ -344,8 +354,10 @@ function MoodPage() {
     limitGroup.appendChild(limitSelect);
     card.appendChild(limitGroup);
 
+    const consentBox = createElement('div', 'mood-consent-box');
+
     // Independent include_notes checkbox (unchecked by default, never persisted)
-    const notesConsentRow = createElement('div', 'flex items-start gap-2 mb-2');
+    const notesConsentRow = createElement('div', 'mood-consent-row');
     const includeNotesCheckbox = createElement('input', 'form-checkbox', '', {
       type: 'checkbox',
       id: 'mood-insights-include-notes',
@@ -360,10 +372,10 @@ function MoodPage() {
     includeNotesLabel.style.cursor = 'pointer';
     notesConsentRow.appendChild(includeNotesCheckbox);
     notesConsentRow.appendChild(includeNotesLabel);
-    card.appendChild(notesConsentRow);
+    consentBox.appendChild(notesConsentRow);
 
     // Independent allow_external_ai checkbox (unchecked by default, never persisted)
-    const externalConsentRow = createElement('div', 'flex items-start gap-2 mb-4');
+    const externalConsentRow = createElement('div', 'mood-consent-row');
     const allowExternalCheckbox = createElement('input', 'form-checkbox', '', {
       type: 'checkbox',
       id: 'mood-insights-allow-external',
@@ -378,10 +390,10 @@ function MoodPage() {
     allowExternalLabel.style.cursor = 'pointer';
     externalConsentRow.appendChild(allowExternalCheckbox);
     externalConsentRow.appendChild(allowExternalLabel);
-    card.appendChild(externalConsentRow);
+    consentBox.appendChild(externalConsentRow);
+    card.appendChild(consentBox);
 
-    const insightsError = createElement('p', 'hidden', '');
-    insightsError.style.cssText = 'color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem;';
+    const insightsError = createElement('p', 'mood-form-error hidden', '', { role: 'alert' });
     card.appendChild(insightsError);
 
     const setInsightsError = (msg) => {
@@ -421,10 +433,10 @@ function MoodPage() {
     const renderInsightsResult = (result) => {
       resultPanel.textContent = '';
       const isSafety = result.source === 'safety' || result.safety_triggered === true;
-      const box = Card('', 'card');
-      if (isSafety) {
-        box.style.border = '1px solid var(--danger)';
-      }
+      const box = Card(
+        '',
+        isSafety ? 'mood-insights-output mood-insights-output--safety' : 'mood-insights-output'
+      );
 
       const badgeText = isSafety
         ? 'Support & Safety Guidance'
@@ -563,15 +575,14 @@ function MoodPage() {
     );
     card.appendChild(subtitle);
 
-    const statsRow = createElement('div', 'flex flex-wrap gap-6 mt-2');
+    const statsRow = createElement('div', 'mood-summary-grid');
 
     const addStat = (label, value) => {
-      const box = createElement('div', '');
-      const valEl = createElement('div', 'text-xl font-bold', value);
-      valEl.style.color = 'var(--text-primary)';
-      const lblEl = createElement('div', 'text-xs text-secondary', label);
-      box.appendChild(valEl);
+      const box = createElement('div', 'dashboard-stat');
+      const lblEl = createElement('div', 'dashboard-stat__label', label);
+      const valEl = createElement('div', 'dashboard-stat__value', value);
       box.appendChild(lblEl);
+      box.appendChild(valEl);
       statsRow.appendChild(box);
     };
 
@@ -844,7 +855,7 @@ function MoodPage() {
 
     entries.forEach((entry) => {
       const card = Card('', 'card mood-entry-card');
-      const topRow = createElement('div', 'flex justify-between items-center gap-4');
+      const topRow = createElement('div', 'mood-entry-header');
 
       const meta = MOOD_META[entry.mood] || { emoji: '•', label: entry.mood };
       const leftInfo = createElement('div', 'flex items-center gap-3');
@@ -861,7 +872,7 @@ function MoodPage() {
 
       const timeEl = createElement(
         'span',
-        'text-xs text-gray-400',
+        'text-xs text-secondary',
         _formatMoodTimestamp(entry.recorded_at)
       );
 
@@ -870,8 +881,27 @@ function MoodPage() {
       card.appendChild(topRow);
 
       if (entry.notes) {
-        const notesP = createElement('p', 'mood-entry-notes mt-2', entry.notes);
+        const isLongNote = entry.notes.length > 240;
+        const notesP = createElement(
+          'p',
+          isLongNote ? 'mood-entry-notes mood-entry-notes--clamped' : 'mood-entry-notes',
+          entry.notes
+        );
         card.appendChild(notesP);
+        if (isLongNote) {
+          let expanded = false;
+          const toggleNoteBtn = createElement('button', 'expand-btn', 'Show more', {
+            type: 'button',
+          });
+          toggleNoteBtn.onclick = () => {
+            expanded = !expanded;
+            notesP.className = expanded
+              ? 'mood-entry-notes'
+              : 'mood-entry-notes mood-entry-notes--clamped';
+            toggleNoteBtn.textContent = expanded ? 'Show less' : 'Show more';
+          };
+          card.appendChild(toggleNoteBtn);
+        }
       }
 
       const actions = createElement('div', 'flex gap-2 mt-4');
